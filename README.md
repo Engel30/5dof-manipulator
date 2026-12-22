@@ -1,102 +1,62 @@
-# 5-DOF Robotic Manipulator - IoT Standalone (ESP32-S3)
+# 5-DOF manipulator (ESP32-S3)
 
-## Overview
+Firmware for a 3D-printed 5-DOF arm: 4x MG996R and one 9 g servo, driven by a PCA9685. The ESP32-S3 runs kinematics,
+motion and the web interface on its own. The arm is becoming a wall-mounted desk companion that carries a USB camera;
+vision runs on the PC.
 
-This project implements a fully standalone control system for a 5-Degree-of-Freedom (5-DOF) robotic arm using an **ESP32-S3**. The goal is to eliminate the need for a tethered PC by hosting the control logic (Inverse Kinematics) and the user interface (Web App) directly on the microcontroller.
+The servos send no position feedback: every angle reported by the firmware is **commanded**, not measured.
 
-**Key Features:**
-*   **Standalone Operation:** No PC required for runtime control.
-*   **Onboard Inverse Kinematics:** Solves Damped Least Squares (DLS) algorithms in real-time (C++) on the ESP32.
-*   **Web Interface:** Hosted directly on the ESP32 via WiFi, accessible from any smartphone or computer.
-*   **Dual-Core Architecture:** Utilizes both cores of the ESP32-S3 for smooth performance (Core 0: WiFi/Web, Core 1: Motion Control).
-*   **Wireless Control:** Low-latency WebSocket communication.
+## Wiring
 
-## Hardware Requirements
+| ESP32-S3 | PCA9685 | |
+|---|---|---|
+| 3V3 | VCC | logic supply, separate from the servo supply |
+| GND | GND | shared with the 5 V supply |
+| GPIO 8 | SDA | |
+| GPIO 9 | SCL | |
 
-### Main Components
-*   **Microcontroller:** ESP32-S3 DevKitC-1 (WROOM-1).
-*   **Servo Driver:** PCA9685 (16-Channel 12-bit PWM Driver).
-*   **Actuators:**
-    *   4x MG996R (Base, Shoulder, Elbow, Wrist Pitch).
-    *   1x SG90/MG90 (Gripper).
-*   **Power Supply:** 5V 10A DC Power Supply (Critical for high-torque servos).
-*   **Voltage Regulation:** Buck Converter (to step down voltage for logic if using >5V PSU, or to stabilize 5V for the ESP32).
+| Joint | 0 base | 1 shoulder | 2 elbow | 3 forearm roll | 4 wrist |
+|---|---|---|---|---|---|
+| PCA9685 channel | 7 | 0 | 1 | 2 | 3 |
 
-### Wiring / Pinout
+Servos use an external 5 V / 10 A supply on V+.
 
-| ESP32-S3 Pin | Component | Function |
-| :--- | :--- | :--- |
-| **GPIO 8** | PCA9685 SDA | I2C Data |
-| **GPIO 9** | PCA9685 SCL | I2C Clock |
-| **VIN / 5V** | Buck Output | Logic Power (Avoid USB if external 5V is connected) |
-| **GND** | Common Ground | **MUST** be shared with PCA9685 and PSU |
+## Build
 
-**PCA9685 Channel Mapping:**
-*   **Channel 0:** Base (Waist)
-*   **Channel 1:** Shoulder
-*   **Channel 2:** Elbow
-*   **Channel 3:** Wrist Pitch
-*   **Channel 4:** Gripper
+```bash
+cp include/secrets.example.h include/secrets.h   # then set WiFi name and password
+pio run -t upload                                # use the native "USB" connector of the DevKitC-1
+pio test -e native                               # unit tests on the PC, no hardware needed
+```
 
-## Software Architecture
+Open `http://esp32-manipolatore.local`, or use the command line client (standard library only):
 
-The firmware is built using **PlatformIO** and leverages the dual-core nature of the ESP32-S3:
+```bash
+python3 tools/braccio.py diag
+python3 tools/braccio.py arm
+python3 tools/braccio.py lookat -300 -500 0
+```
 
-### Core 0: Communication & UI
-*   **WiFi Manager:** Handles connection to the local network.
-*   **Async Web Server:** Serves the HTML/JS frontend (currently embedded in `WebInterface.cpp`).
-*   **WebSocket Server:** Receives JSON commands from the client (Joystick/Sliders) and broadcasts robot status.
+## Before powering the servos
 
-### Core 1: Real-Time Motion Control
-*   **Inverse Kinematics (IK):** Calculates joint angles from Cartesian coordinates (X, Y, Z) using the Damped Least Squares method to handle singularities.
-*   **Path Interpolation:** Smooths movements between target points.
-*   **Servo Driver:** Updates the PCA9685 PWM registers via I2C.
+1. Support the arm and keep the area clear. At power-up the outputs are off (`disarmed`).
+2. Put the arm by hand in the pose shown by `status`, switch on 5 V, then `arm`. Joints switch on one at a time, but each
+   one moves to its commanded angle at full speed.
+3. Never switch on 5 V while the arm is already armed: all servos would jump together. `release` first.
+4. `release` cuts the pulses, so **the arm can fall**. `hold` stops it and keeps it powered.
+5. Restarting the ESP32 does not release the servos: the pose is read back from the PCA9685. `release` before flashing.
 
-## Installation & Setup
+## Layout
 
-### Prerequisites
-*   [VS Code](https://code.visualstudio.com/)
-*   [PlatformIO IDE Extension](https://platformio.org/platformio-ide)
-*   Python 3.x
+| Path | Content |
+|---|---|
+| `lib/arm_core/` | Plain C++: DH parameters, FK, damped least squares IK, look-at, trajectories, collision checks |
+| `src/Controller.cpp` | 50 Hz control task and state machine; the only code that talks to the PCA9685 |
+| `src/Commander.cpp` | Commands, IK and path checks, outside the control task |
+| `include/Installation.h` | Where the arm is mounted and what it must not hit. **Still the old bench setup** |
+| `include/WebPage.h`, `src/WebInterface.cpp` | Web page and WebSocket |
+| `tools/braccio.py` | PC client |
+| `PROTOCOLLO.md` | JSON protocol, states and safety behaviour (Italian) |
+| `hardware/` | CAD, documents and DH drawings |
 
-### Build & Flash
-1.  **Clone the repository:**
-    ```bash
-    git clone <repository_url>
-    cd manipolatore-5dof
-    ```
-2.  **Open in PlatformIO:** Open the `firmware-esp32` folder as a project in PlatformIO.
-3.  **Configure WiFi:**
-    *   Open `firmware-esp32/src/main.cpp`.
-    *   Edit `ssid` and `password` variables with your network credentials.
-4.  **Build and Upload:**
-    *   Connect the ESP32-S3 via USB.
-    *   Run the "Upload" task in PlatformIO.
-5.  **Monitor:**
-    *   Open the Serial Monitor (115200 baud).
-    *   Note the IP address printed on boot (e.g., `192.168.1.100`).
-
-## Usage
-
-1.  **Power Up:** Turn on the external 5V power supply for the servos.
-2.  **Connect:** Ensure your device (Phone/PC) is on the same WiFi network.
-3.  **Access UI:** Open a web browser and navigate to the IP address shown in the Serial Monitor (or `http://esp32-manipolatore` if mDNS works on your network).
-4.  **Control:**
-    *   **Left Joystick:** Move End-Effector in X-Y plane.
-    *   **Right Joystick / Slider:** Control Z-height.
-    *   **Sliders:** Control Wrist and Gripper manually.
-
-## Directory Structure
-
-*   `firmware-esp32/`: Main PlatformIO project folder containing source code and configuration.
-    *   `src/`: C++ source files (`main.cpp`, `Kinematics.cpp`, `RobotController.cpp`, `WebInterface.cpp`).
-    *   `include/`: Header files.
-    *   `platformio.ini`: Project configuration and library dependencies.
-*   `OLD/`: Legacy Python/STM32 code (deprecated).
-
-## License
-
-[MIT License](LICENSE) (or specify your license)
-
----
-**Note:** This project is currently in active development. Features like 3D visualization in the web interface are experimental.
+Mechanical design: [Educative robotic cell](https://www.thingiverse.com/thing:4365085) by DIY-Robotics, CC BY 4.0.

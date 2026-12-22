@@ -1,0 +1,7 @@
+{
+  "name": "arm_core",
+  "version": "1.0.0",
+  "description": "Nucleo matematico del braccio 5-DOF: moto dei giunti, cinematica, volumi vietati. C++ puro.",
+  "frameworks": "*",
+  "platforms": "*"
+}

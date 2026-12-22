@@ -1,32 +1,39 @@
-#ifndef WEB_INTERFACE_H
-#define WEB_INTERFACE_H
-
-#include <Arduino.h>
+#pragma once
+// Pagina web, /config e WebSocket. Qui non si interpreta nulla: i messaggi completi vanno al Commander.
 #include <ESPAsyncWebServer.h>
-#include <AsyncTCP.h>
-#include <ArduinoJson.h>
-#include "RobotController.h"
-#include "Kinematics.h"
 
-// Definiamo qui il sito web come stringhe raw (dichiarazione extern)
-extern const char index_html[];
-// main_js rimosso perché integrato in index_html
+#include <functional>
+
+#include "Protocol.h"
 
 class WebInterface {
 public:
-    WebInterface(RobotController* robot, Kinematics* kinematics);
-    
-    void begin();
-    void broadcastStatus();
+    using Receiver = std::function<void(const char*, size_t, uint32_t client)>;
+
+    void begin(const char* hostname, Receiver receiver);
+    void broadcast(const char* json, size_t len);
+    void send(uint32_t client, const char* json, size_t len);
+    void cleanup();  // da chiamare ogni tanto: libera i client caduti
 
 private:
-    AsyncWebServer _server;
-    AsyncWebSocket _ws;
-    RobotController* _robot;
-    Kinematics* _kinematics;
+    static constexpr int MAX_CLIENTS = 6;
 
-    void onWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len);
-    void handleWebSocketMessage(void *arg, uint8_t *data, size_t len);
-}; 
+    // Un messaggio puo' arrivare in piu' pezzi (frame spezzati o segmenti TCP): si ricompone per client.
+    // Le callback girano tutte nel task AsyncTCP, quindi qui non serve un lock.
+    struct Inbox {
+        uint32_t client = 0;  // 0 = libero
+        size_t len = 0;
+        bool overflow = false;
+        char text[protocol::MAX_MESSAGE];
+    };
 
-#endif
+    void onEvent(AsyncWebSocketClient* client, AwsEventType type, void* arg, const uint8_t* data, size_t len);
+    Inbox* inbox(uint32_t client);
+    bool allowed(AsyncWebServerRequest* request) const;
+
+    AsyncWebServer server_{80};
+    AsyncWebSocket ws_{"/ws"};
+    Receiver receive_;
+    Inbox inboxes_[MAX_CLIENTS];
+    String config_, mdnsName_;
+};
