@@ -5,9 +5,10 @@
 
 namespace site {
 
-// ANCORA IL VECCHIO BANCO: pavimento e scatola dell'elettronica (stessi valori di Workspace::bench()).
+// ANCORA IL BANCO DI PROVA: braccio appoggiato su un piano, con accanto la scatola dell'elettronica.
 // Muro, monitor e mensola vanno misurati e inseriti qui PRIMA di armare il braccio nella posizione definitiva.
-constexpr float FLOOR_Z = -70.0f;
+// Il piano e' alla faccia d'appoggio della base, 53,5 mm sotto l'origine DH (coi piedini sarebbe 10 mm piu' giu').
+constexpr float FLOOR_Z = -53.5f;
 constexpr arm::Box OBSTACLES[] = {
     {{40.0f, -80.0f, -70.0f}, {210.0f, 80.0f, 0.0f}},
 };
