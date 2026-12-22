@@ -6,9 +6,10 @@
 namespace pwm {
 
 constexpr float SERVO_HZ = 50.0f;
-// L'oscillatore interno e' nominalmente 25 MHz ma varia da chip a chip. 27 MHz e' il valore usato finora su
-// questo braccio: cambiarlo sposta tutti gli angoli. Si misura con un oscilloscopio (o un secondo ESP).
-constexpr float OSC_HZ = 27000000.0f;
+// Oscillatore interno del PCA9685: 25 MHz nominali, come nel codice STM32 con cui sono stati misurati DH e scale.
+// Il primo codice ESP32 usava 27 MHz: impulsi ~7% piu' lunghi, e a 180 gradi J1 restava molle (provato il 2026-12-23:
+// molle a 2500 us "di allora", duro a 2440, cioe' 2635 di adesso). Cambiarlo sposta tutti gli angoli.
+constexpr float OSC_HZ = 25000000.0f;
 
 constexpr uint8_t prescaleFor(float oscHz, float hz) { return static_cast<uint8_t>(oscHz / (4096.0f * hz) - 1.0f + 0.5f); }
 constexpr uint8_t PRESCALE = prescaleFor(OSC_HZ, SERVO_HZ);

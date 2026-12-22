@@ -139,6 +139,15 @@ static void test_pwm_round_trip() {
         }
 }
 
+// Stessi impulsi del codice STM32 con cui sono stati misurati gli angoli: conteggi 102-511, prescale 122.
+static void test_pwm_matches_original_calibration() {
+    for (float a = 0; a <= 180; a += 10) {
+        const float original = (a * (511.9f - 102.4f) / 180.0f + 102.4f) * 123.0f;
+        const float now = pwm::usToCount(pwm::angleToUs(arm::JOINTS[1], a)) * (pwm::PRESCALE + 1.0f);
+        TEST_ASSERT_FLOAT_WITHIN(original * 0.015f, original, now);
+    }
+}
+
 static void test_token_required() {
     FW f("segreto");
     TEST_ASSERT_TRUE(f.ok("{\"cmd\":\"hold\"}"));
@@ -718,6 +727,7 @@ int main() {
     RUN_TEST(test_parser_rejects);
     RUN_TEST(test_token_and_host);
     RUN_TEST(test_pwm_round_trip);
+    RUN_TEST(test_pwm_matches_original_calibration);
     RUN_TEST(test_token_required);
     RUN_TEST(test_stale_commands);
     RUN_TEST(test_arm_sequence_and_confirm);
