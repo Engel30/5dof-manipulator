@@ -5,6 +5,8 @@
 #include <cstring>
 #include <strings.h>
 
+#include "Pwm.h"
+
 namespace protocol {
 namespace {
 
@@ -13,7 +15,7 @@ constexpr Name NAMES[] = {
     {"arm", Cmd::Arm},   {"release", Cmd::Release}, {"hold", Cmd::Hold},     {"stop", Cmd::Hold},
     {"home", Cmd::Home}, {"reset", Cmd::Home},      {"move", Cmd::Move},     {"pose", Cmd::Pose},
     {"track", Cmd::Track}, {"ik", Cmd::Ik},         {"lookat", Cmd::LookAt}, {"status", Cmd::Status},
-    {"diag", Cmd::Diag},
+    {"diag", Cmd::Diag}, {"bench", Cmd::Bench},
 };
 
 constexpr float MAX_COORD_MM = 100000.0f;  // 100 m: oltre e' di sicuro un errore di unita'
@@ -82,6 +84,14 @@ const char* parse(const char* text, size_t len, Command& c) {
             if (c.id < 0 || c.id >= arm::NUM_JOINTS) return "id deve stare tra 0 e 4";
             if (!readFloat(o["angle"], c.v[0])) return "angle deve essere un numero";
             if (!inLimits(c.id, c.v[0])) return "angolo fuori dai limiti del giunto";
+            break;
+        case Cmd::Bench:
+            if (!o["id"].is<int>()) return "id deve essere un intero";
+            c.id = o["id"].as<int>();
+            if (c.id < 0 || c.id >= arm::NUM_JOINTS) return "id deve stare tra 0 e 4";
+            if (o["us"].isNull()) break;
+            if (!readFloat(o["us"], c.v[0])) return "us deve essere un numero";
+            if (c.v[0] < pwm::BENCH_MIN_US || c.v[0] > pwm::BENCH_MAX_US) return "us deve stare tra 500 e 2500";
             break;
         case Cmd::Pose:
             if (const char* e = readAngles(o["angles"], c.v)) return e;

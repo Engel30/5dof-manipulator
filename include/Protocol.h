@@ -10,16 +10,16 @@ constexpr size_t MAX_MESSAGE = 512;
 constexpr float MIN_SPEED = 0.05f;
 constexpr size_t MAX_TOKEN = 64;
 
-enum class Cmd : uint8_t { None, Arm, Release, Hold, Home, Move, Pose, Track, Ik, LookAt, Status, Diag };
+enum class Cmd : uint8_t { None, Arm, Release, Hold, Home, Move, Pose, Track, Ik, LookAt, Bench, Status, Diag };
 
 struct Command {
     Cmd cmd = Cmd::None;
     bool hasReq = false;
     int32_t req = 0;
-    int id = 0;                          // move
-    float v[arm::NUM_JOINTS] = {0};      // move: v[0]; pose/track: angoli; ik/lookat: x y z
+    int id = 0;                          // move, bench
+    float v[arm::NUM_JOINTS] = {0};      // move: v[0]; bench: v[0] = us, 0 = posa di riposo; pose/track: angoli; ik/lookat: x y z
     float speed = 1.0f;
-    bool confirm = false;                // arm: il braccio e' gia' nella posa indicata
+    bool confirm = false;                // arm: il braccio e' gia' nella posa indicata; bench: si puo' accendere
     bool hasSeen = false;
     uint32_t seen = 0;                   // uptime_ms dell'ultimo stato visto da chi comanda
     char token[MAX_TOKEN + 1] = "";

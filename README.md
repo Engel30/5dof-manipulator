@@ -33,6 +33,7 @@ Open `http://esp32-manipolatore.local`, or use the command line client (standard
 
 ```bash
 python3 tools/braccio.py diag
+python3 tools/braccio.py bench 3    # one servo alone, in small pulse steps: use it before the first arm
 python3 tools/braccio.py arm
 python3 tools/braccio.py lookat -300 -500 0
 ```

@@ -198,14 +198,16 @@ size_t Commander::statusJson(char* out, size_t size, const protocol::Command* re
     const arm::Vec3& ee = pose.joint[NUM_JOINTS];
     char req[24] = "";
     if (request && request->hasReq) snprintf(req, sizeof(req), "\"req\":%ld,", static_cast<long>(request->req));
+    char bench[48] = "null";
+    if (s.benchJoint >= 0) snprintf(bench, sizeof(bench), "{\"id\":%d,\"us\":%.0f}", s.benchJoint, s.benchUs);
     const int n = snprintf(
         out, size,
         "{\"type\":\"status\",%s\"state\":\"%s\",\"fault\":\"%s\",\"driver\":%s,\"sim\":%s,\"moving\":%s,\"powered\":%d,"
-        "\"pose_known\":%s,\"warning\":\"%s\",\"auth\":%s,"
+        "\"bench\":%s,\"pose_known\":%s,\"warning\":\"%s\",\"auth\":%s,"
         "\"angles\":[%.1f,%.1f,%.1f,%.1f,%.1f],\"target\":[%.1f,%.1f,%.1f,%.1f,%.1f],"
         "\"pos\":{\"x\":%.1f,\"y\":%.1f,\"z\":%.1f},\"uptime\":%lu,\"uptime_ms\":%lu}",
         req, toString(s.state), s.fault, s.driver ? "true" : "false", s.sim ? "true" : "false", s.moving ? "true" : "false",
-        s.powered, s.poseKnown ? "true" : "false", s.warning, *token_ ? "true" : "false", deg[0], deg[1], deg[2], deg[3], deg[4], target[0], target[1], target[2], target[3], target[4], ee.x, ee.y,
+        s.powered, bench, s.poseKnown ? "true" : "false", s.warning, *token_ ? "true" : "false", deg[0], deg[1], deg[2], deg[3], deg[4], target[0], target[1], target[2], target[3], target[4], ee.x, ee.y,
         ee.z, static_cast<unsigned long>(esp_timer_get_time() / 1000000), static_cast<unsigned long>(millis()));
     return n > 0 && n < static_cast<int>(size) ? n : 0;
 }
@@ -291,6 +293,7 @@ bool Commander::post(Order& o, OrderResult& result) {
 namespace {
 const char* const BUSY = "controllo occupato, riprova";
 const char* const CANCELLED = "annullato da hold, release o interruzione del bus";
+const char* const IN_BENCH = "prova al banco in corso: prima release";
 const char* const BUS_LOST = "PCA9685 non risponde: posizione mantenuta, comandi sospesi";
 }  // namespace
 
@@ -305,6 +308,7 @@ const char* Commander::execute(const Job& job, char* extra, size_t extraSize) {
     }
     if (job.epoch != ctl_->epoch()) return CANCELLED;
     if (millis() - job.receivedAt > MAX_AGE_MS) return "comando rimasto in coda troppo a lungo";
+    if (job.cmd.cmd == Cmd::Bench) return executeBench(job, extra, extraSize);
     return job.cmd.cmd == Cmd::Arm ? executeArm(job, extra, extraSize) : executeMotion(job, extra, extraSize);
 }
 
@@ -312,6 +316,7 @@ const char* Commander::executeArm(const Job& job, char* extra, size_t extraSize)
     const Snapshot s = settledSnapshot();
     if (s.busLost()) return BUS_LOST;
     if (s.state == State::Fault && !s.driver) return "PCA9685 non risponde: usa diag";
+    if (s.state == State::Bench) return IN_BENCH;
     const bool simulated = s.sim || (s.state == State::Disarmed && !s.driver);
     if (!simulated && !s.poseKnown && !job.cmd.confirm) {
         const float* h = s.hardware;
@@ -328,6 +333,38 @@ const char* Commander::executeArm(const Job& job, char* extra, size_t extraSize)
     if (result == OrderResult::Cancelled) return CANCELLED;
     if (result != OrderResult::Applied) return "arm rifiutato: lo stato e' appena cambiato, ricontrollalo";
     if (simulated) snprintf(extra, extraSize, ",\"sim\":true");
+    return nullptr;
+}
+
+const char* Commander::executeBench(const Job& job, char* extra, size_t extraSize) {
+    const Snapshot s = settledSnapshot();
+    if (s.busLost()) return BUS_LOST;
+    if (s.state == State::Bench) {
+        if (job.cmd.id != s.benchJoint) return "e' in prova un altro giunto: prima release";
+        const float us = job.cmd.v[0];
+        if (us != 0 && us != pwm::benchStartUs(arm::JOINTS[job.cmd.id]) && std::fabs(us - s.benchUs) > pwm::BENCH_STEP_US)
+            return "passo troppo lungo: al massimo 100 us per volta";
+    } else {
+        if (s.state != State::Disarmed) return "si comincia solo da disarmato: prima release";
+        if (!s.driver) return "PCA9685 non risponde: usa diag";
+        if (!job.cmd.confirm) {
+            const arm::JointConfig& j = arm::JOINTS[job.cmd.id];
+            snprintf(extra, extraSize, ",\"confirm_required\":true,\"angle\":%.1f,\"us\":%.0f", j.restDeg, pwm::benchStartUs(j));
+            return "il servo scatta subito nella posa di riposo: mettilo a mano li' vicino e ripeti con confirm true";
+        }
+    }
+    Order o;
+    o.type = Order::Type::Bench;
+    o.epoch = job.epoch;
+    o.confirmed = job.cmd.confirm;
+    o.joint = job.cmd.id;
+    o.us = job.cmd.v[0];
+    OrderResult result;
+    if (!post(o, result)) return BUSY;
+    if (result == OrderResult::Cancelled) return CANCELLED;
+    if (result != OrderResult::Applied) return "rifiutato: lo stato e' appena cambiato";
+    const Snapshot after = ctl_->snapshot();
+    snprintf(extra, extraSize, ",\"us\":%.0f,\"channel\":%d", after.benchTargetUs, arm::JOINTS[o.joint].channel);
     return nullptr;
 }
 
@@ -365,6 +402,7 @@ const char* Commander::executeMotion(const Job& job, char* extra, size_t extraSi
                     case State::Arming: return "armamento in corso";
                     case State::Holding: return "armamento incompleto: ripeti arm";
                     case State::Fault: return "in fault: serve arm";
+                    case State::Bench: return IN_BENCH;
                     default: return "non armato: serve arm";
                 }
             }

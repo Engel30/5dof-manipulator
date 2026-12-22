@@ -54,6 +54,7 @@ private:
     void process(Job& job);
     const char* execute(const Job& job, char* extra, size_t extraSize);
     const char* executeArm(const Job& job, char* extra, size_t extraSize);
+    const char* executeBench(const Job& job, char* extra, size_t extraSize);
     const char* executeMotion(const Job& job, char* extra, size_t extraSize);
     const char* solve(const protocol::Command& c, const float* now, float* target, char* extra, size_t extraSize) const;
     bool trajectoryBlocked(const Snapshot& s, const Order& o) const;

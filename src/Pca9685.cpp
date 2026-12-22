@@ -122,8 +122,9 @@ bool Pca9685::init() {
     return check() == Health::Ok;
 }
 
-bool Pca9685::setCount(uint8_t channel, uint16_t count) {
-    const uint8_t data[] = {static_cast<uint8_t>(REG_LED0 + 4 * channel), 0, 0, static_cast<uint8_t>(count & 0xFF),
+bool Pca9685::setCount(uint8_t channel, uint16_t count, uint8_t onset) {
+    count = static_cast<uint16_t>(count + onset);
+    const uint8_t data[] = {static_cast<uint8_t>(REG_LED0 + 4 * channel), onset, 0, static_cast<uint8_t>(count & 0xFF),
                             static_cast<uint8_t>((count >> 8) & 0x0F)};
     return write(data, sizeof(data));
 }

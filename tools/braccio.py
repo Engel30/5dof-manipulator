@@ -10,6 +10,7 @@ Da riga di comando:
     braccio.py pose 90 180 10 90 90
     braccio.py lookat 300 100 200
     braccio.py hold
+    braccio.py bench 3                # prova un servo da solo, a impulsi in us
     braccio.py release --yes          # il braccio cade: va sostenuto
 
 Come modulo:
@@ -26,6 +27,7 @@ import base64
 import hashlib
 import json
 import os
+import select
 import socket
 import struct
 import sys
@@ -293,6 +295,10 @@ class Braccio:
         """Target continuo a 10-50 Hz. Aspetta la conferma, quindi un errore (es. hold) si vede subito."""
         return self.request("track", angles=list(angles))
 
+    def bench(self, joint, us=None, confirm=False):
+        """Un servo solo, a impulsi in us e passi di 100 al massimo. Senza us: posa di riposo, dove si accende sempre."""
+        return self.request("bench", id=joint, us=us, confirm=True if confirm else None)
+
     def wait_still(self, timeout=60.0):
         return self._wait(lambda s: not s["moving"], timeout, "movimento")
 
@@ -309,6 +315,74 @@ class Braccio:
         raise CommandError(f"{what} non concluso entro {timeout:.0f} s")
 
 
+BENCH_HELP = """comandi:  +20  -20  si sposta di tanti us (al massimo 100)
+          Invio    ripete l'ultimo passo
+          r        torna alla posa di riposo
+          q        spegne il servo ed esce"""
+
+
+def bench_session(b, joint):
+    """Prova guidata di un servo. Finisce sempre spegnendolo, anche con Ctrl-C o dopo un errore."""
+    try:
+        b.bench(joint)
+    except CommandError as e:
+        if not e.reply.get("confirm_required"):
+            raise
+        start = e.reply
+    else:
+        raise CommandError("c'e' gia' una prova in corso: prima release --yes")
+    print(f"J{joint} si accende di scatto nella sua posa di riposo: {start['angle']:.0f} gradi, {start['us']} us.\n"
+          "Mettilo a mano li' vicino. Braccio sostenuto, area libera, mano sull'interruttore.")
+    if input("Scrivi si per accenderlo: ").strip().lower() not in ("si", "sì", "s"):
+        print("annullato")
+        return 1
+    us, step = start["us"], 0
+    try:
+        print(f"acceso sul canale {b.bench(joint, confirm=True)['channel']}\n{BENCH_HELP}")
+        while True:
+            print(f"J{joint}  {us:4d} us  (nominali {(us - 500) * 0.09:5.1f} gradi) > ", end="", flush=True)
+            # Il firmware spegne dopo 60 s senza comandi: finche' questa finestra e' aperta si rinnova
+            while not select.select([sys.stdin], [], [], 10)[0]:
+                b.bench(joint, us)
+            line = sys.stdin.readline()
+            text = line.strip().lower()
+            if not line or text == "q":
+                return 0
+            try:
+                if text == "r":
+                    target, step = start["us"], 0
+                elif text:
+                    if text[0] not in "+-":
+                        raise ValueError
+                    step = int(text)
+                    target = us + step
+                else:
+                    target = us + step
+            except ValueError:
+                print(BENCH_HELP)
+                continue
+            try:
+                b.bench(joint, target)
+                us = target
+                b.wait_still(10)
+            except CommandError as e:
+                step = 0
+                state = b.status()
+                if not state["bench"]:
+                    raise
+                print(f"rifiutato: {e}")
+                us = state["bench"]["us"]
+    except KeyboardInterrupt:
+        print()
+        return 0
+    finally:
+        try:
+            reply = b.release()
+            print(f"ATTENZIONE: {reply['warning']}" if reply.get("pending") else "servo spento")
+        except (LinkError, CommandError) as e:
+            print(f"NON so se il servo e' spento ({e}): togli i 5 V. Da solo si spegne entro 60 s.", file=sys.stderr)
+
+
 def show_status(s):
     driver = "SIMULAZIONE (PCA9685 assente)" if s["sim"] else "PCA9685 ok" if s["driver"] else "PCA9685 assente"
     print(f"stato    {s['state']}{', in moto' if s['moving'] else ''}  [{driver}]")
@@ -316,7 +390,9 @@ def show_status(s):
         print(f"fault    {s['fault']}")
     if s["warning"]:
         print(f"avviso   {s['warning']}")
-    if not s["pose_known"]:
+    if s.get("bench"):
+        print("banco    J{id} a {us} us".format(**s["bench"]))
+    elif not s["pose_known"]:
         print("posa     SCONOSCIUTA: prima di armare metti il braccio a mano in questi angoli")
     print("angoli  ", " ".join(f"{a:6.1f}" for a in s["angles"]), " (comandati, non misurati)")
     print("target  ", " ".join(f"{a:6.1f}" for a in s["target"]))
@@ -361,6 +437,7 @@ def main(argv=None):
     r = sub.add_parser("release", parents=[common], help="spegne i servo: il braccio CADE")
     r.add_argument("--yes", action="store_true", help="conferma che il braccio e' sostenuto")
     sub.add_parser("home", parents=[common, motion], help="posa di riposo")
+    sub.add_parser("bench", parents=[common], help="prova un servo da solo").add_argument("joint", type=int, choices=range(5))
     m = sub.add_parser("move", parents=[common, motion], help="muove un giunto")
     m.add_argument("joint", type=int)
     m.add_argument("angle", type=float)
@@ -376,6 +453,8 @@ def main(argv=None):
         return 2
     try:
         with Braccio(a.host, a.serial, a.timeout) as b:
+            if a.cmd == "bench":
+                return bench_session(b, a.joint)
             if a.cmd == "arm":
                 reply = b.arm(confirm=a.yes)
             elif a.cmd in ("status", "diag", "hold", "release"):

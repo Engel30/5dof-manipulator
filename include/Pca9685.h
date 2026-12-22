@@ -23,7 +23,8 @@ public:
     bool sclHigh() const;
 
     bool init();                                // spegne tutti i canali e configura; lascia il chip pronto
-    bool setCount(uint8_t channel, uint16_t count);
+    // onset: ritardo dell'impulso nel periodo, in conteggi. Diverso da 0 = impulso di prova, che readChannel dice Foreign
+    bool setCount(uint8_t channel, uint16_t count, uint8_t onset = 0);
     Channel readChannel(uint8_t channel, uint16_t& count);
     bool allOff();                              // bit full-off: toglie gli impulsi anche se il chip resta sveglio
     Health check();

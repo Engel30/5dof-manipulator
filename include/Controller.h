@@ -9,7 +9,7 @@
 #include "JointMotion.h"
 #include "Pca9685.h"
 
-enum class State : uint8_t { Disarmed, Arming, Ready, Holding, Fault };
+enum class State : uint8_t { Disarmed, Arming, Ready, Holding, Fault, Bench };
 const char* toString(State s);
 
 enum class OrderResult : uint8_t { Applied, Cancelled, Drifted, Refused };
@@ -29,6 +29,8 @@ struct Snapshot {
     uint32_t releasesDone = 0;
     arm::JointMotion joints[arm::NUM_JOINTS];  // stato completo: permette di simulare la traiettoria in anticipo
     float hardware[arm::NUM_JOINTS] = {0};     // ultima posa comandata ai servo veri (esclusa la simulazione)
+    int benchJoint = -1;   // giunto in prova da solo, -1 = nessuno
+    float benchUs = 0, benchTargetUs = 0;
     // Armato davvero ma il bus non risponde: la posizione e' tenuta dal chip, comandare non si puo'
     bool busLost() const { return powered > 0 && !sim && !driver; }
     bool canMove() const {
@@ -37,13 +39,15 @@ struct Snapshot {
 };
 
 struct Order {
-    enum class Type : uint8_t { Arm, Go, Track } type = Type::Go;
+    enum class Type : uint8_t { Arm, Go, Track, Bench } type = Type::Go;
     uint32_t epoch = 0;
     uint32_t seq = 0;
     float target[arm::NUM_JOINTS] = {0};
     float from[arm::NUM_JOINTS] = {0};  // posizione da cui il percorso e' stato verificato
     float speed = 1.0f;
     bool confirmed = false;             // Arm: il braccio e' stato messo a mano nella posa indicata
+    int joint = 0;                      // Bench
+    float us = 0;
 };
 
 // Applica un ordine di moto ai giunti. Condivisa fra controllo e verifica preventiva: devono fare la stessa cosa.
@@ -87,6 +91,8 @@ private:
     void tick(uint32_t now);
     OrderResult apply(const Order& o, uint32_t now);
     OrderResult startArming(const Order& o, uint32_t now);
+    OrderResult bench(const Order& o, uint32_t now);
+    void updateBench(uint32_t now);
     void hold();
     void release(uint32_t now);
     void finishRelease();
@@ -115,6 +121,9 @@ private:
     bool busLost_ = false, releasePending_ = false;
     bool mayAdopt_ = true;  // finche' non si sa che gli impulsi li ha gia' spenti o accesi questo avvio
     bool maybePulsing_ = false;  // impulsi inviati e spegnimento non ancora confermato dal chip
+    int benchJoint_ = -1;  // resta impostato finche' gli impulsi di prova non sono spenti
+    float benchUs_ = 0, benchTargetUs_ = 0;
+    uint32_t benchSeenAt_ = 0;
     int failures_ = 0;
     uint32_t nextJointAt_ = 0, lastTrackAt_ = 0, healthAt_ = 0, retryAt_ = 0, probeAt_ = 0, doneSeq_ = 0;
     OrderResult doneResult_ = OrderResult::Applied;

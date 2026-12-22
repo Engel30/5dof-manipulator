@@ -594,6 +594,125 @@ static void test_diagnostics() {
     TEST_ASSERT_EQUAL(5, lit());
 }
 
+// ---------------------------------------------------------------- prova al banco
+
+static std::string bench(int id, float us, bool confirm = false) {
+    return "{\"cmd\":\"bench\",\"id\":" + std::to_string(id) + ",\"us\":" + std::to_string(us) + (confirm ? ",\"confirm\":true}" : "}");
+}
+static int benchCount(int ch) { return pca->count(ch) - (pca->r[6 + 4 * ch] | pca->r[7 + 4 * ch] << 8); }
+
+static void test_bench_moves_one_servo_in_steps() {
+    FW f;
+    TEST_ASSERT_TRUE(FW::has(f.send(bench(1, 1500)), "confirm_required"));
+    TEST_ASSERT_EQUAL(0, lit());
+    TEST_ASSERT_TRUE(f.ok(bench(1, 1500, true)));  // il primo ordine accende sempre nella posa di riposo
+    f.run(100);
+    TEST_ASSERT_EQUAL(1, lit());
+    const int ch = arm::JOINTS[1].channel;
+    TEST_ASSERT_TRUE(pca->pulsing(ch));
+    TEST_ASSERT_EQUAL(pwm::usToCount(2500), benchCount(ch));
+    TEST_ASSERT_TRUE(FW::has(f.send("{\"cmd\":\"status\"}"), "\"state\":\"bench\"") && FW::has(f.last, "\"bench\":{\"id\":1,\"us\":2500}"));
+
+    TEST_ASSERT_FALSE(f.ok(bench(1, 2350)));
+    TEST_ASSERT_FALSE(f.ok(bench(1, 499)));
+    TEST_ASSERT_FALSE(f.ok(bench(2, 1500, true)));
+    for (const char* c : {"{\"cmd\":\"arm\",\"confirm\":true}", "{\"cmd\":\"home\"}", "{\"cmd\":\"move\",\"id\":1,\"angle\":90}"})
+        TEST_ASSERT_FALSE_MESSAGE(f.ok(c), c);
+    TEST_ASSERT_EQUAL(1, lit());
+
+    TEST_ASSERT_TRUE(f.ok(bench(1, 2400)));
+    f.run(100);  // rampa: 300 us/s
+    TEST_ASSERT_INT_WITHIN(6, pwm::usToCount(2470), benchCount(ch));
+    TEST_ASSERT_TRUE(f.ok("{\"cmd\":\"hold\"}"));
+    f.run(40);
+    const int stopped = benchCount(ch);
+    f.run(500);
+    TEST_ASSERT_EQUAL(stopped, benchCount(ch));
+    TEST_ASSERT_TRUE(f.is(State::Bench));
+    for (float us = 2400; us >= 1900; us -= 100) { TEST_ASSERT_TRUE(f.ok(bench(1, us))); f.run(500); }
+    TEST_ASSERT_EQUAL(pwm::usToCount(1900), benchCount(ch));
+    TEST_ASSERT_TRUE(f.ok("{\"cmd\":\"bench\",\"id\":1}"));  // senza us: ritorno alla posa di riposo
+    f.run(2200);
+    TEST_ASSERT_EQUAL(pwm::usToCount(2500), benchCount(ch));
+
+    TEST_ASSERT_TRUE(f.ok("{\"cmd\":\"release\"}"));
+    f.run(40);
+    TEST_ASSERT_EQUAL(0, lit());
+    TEST_ASSERT_TRUE(f.is(State::Disarmed));
+    TEST_ASSERT_FALSE(f.s().poseKnown);
+    f.arm();  // e poi l'accensione normale funziona come prima
+    TEST_ASSERT_EQUAL(5, lit());
+    TEST_ASSERT_FALSE(f.ok(bench(1, 1500, true)));
+}
+
+static void test_bench_switches_off_when_abandoned() {
+    FW f;
+    TEST_ASSERT_TRUE(f.ok(bench(4, 1500, true)));
+    f.run(50000);
+    TEST_ASSERT_EQUAL(1, lit());
+    TEST_ASSERT_TRUE(f.ok(bench(4, 1500)));  // ogni comando rinnova il minuto
+    f.run(50000);
+    TEST_ASSERT_EQUAL(1, lit());
+    f.run(11000);
+    TEST_ASSERT_EQUAL(0, lit());
+    TEST_ASSERT_TRUE(f.is(State::Disarmed));
+}
+
+static void test_bench_esp_reboot_switches_off() {
+    {
+        FW f;
+        TEST_ASSERT_TRUE(f.ok(bench(0, 1500, true)));
+        f.run(100);
+        TEST_ASSERT_EQUAL(1, lit());
+    }
+    FW f;
+    TEST_ASSERT_EQUAL(0, lit());
+    TEST_ASSERT_TRUE(f.is(State::Disarmed));
+}
+
+static void test_bench_bus_lost() {
+    FW f;
+    TEST_ASSERT_TRUE(f.ok(bench(0, 1500, true)));
+    f.run(100);
+    pca->answers = false;
+    f.run(1500);
+    TEST_ASSERT_TRUE(f.s().releasePending);
+    f.send("{\"cmd\":\"hold\"}");  // qui non deve annullare lo spegnimento
+    f.run(100);
+    TEST_ASSERT_FALSE(f.ok("{\"cmd\":\"arm\",\"confirm\":true}"));
+    pca->answers = true;
+    f.run(500);
+    TEST_ASSERT_EQUAL(0, lit());
+    TEST_ASSERT_TRUE(f.is(State::Disarmed));
+    // chip riavviato: impulsi gia' spariti
+    TEST_ASSERT_TRUE(f.ok(bench(0, 1500, true)));
+    f.run(100);
+    pca->reset();
+    f.run(1500);
+    TEST_ASSERT_TRUE(f.is(State::Fault));
+    TEST_ASSERT_EQUAL(0, lit());
+}
+
+static void test_bench_needs_the_driver() {
+    pca->answers = false;
+    FW f;
+    TEST_ASSERT_FALSE(f.ok(bench(0, 1500, true)));
+    TEST_ASSERT_TRUE(f.is(State::Disarmed));
+}
+
+static void test_bench_starts_from_rest_pose() {
+    const int expected[] = {1500, 2500, 611, 1500, 1500};  // 90, 180, 10, 90, 90 gradi
+    for (int i = 0; i < arm::NUM_JOINTS; i++) {
+        FW f;
+        TEST_ASSERT_TRUE(f.ok("{\"cmd\":\"bench\",\"confirm\":true,\"id\":" + std::to_string(i) + "}"));
+        f.run(60);
+        TEST_ASSERT_EQUAL(1, lit());
+        TEST_ASSERT_EQUAL(pwm::usToCount(expected[i]), benchCount(arm::JOINTS[i].channel));
+        TEST_ASSERT_TRUE(f.ok("{\"cmd\":\"release\"}"));
+        f.run(40);
+    }
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_parser_rejects);
@@ -623,5 +742,11 @@ int main() {
     RUN_TEST(test_late_adoption);
     RUN_TEST(test_foreign_configuration_is_switched_off);
     RUN_TEST(test_diagnostics);
+    RUN_TEST(test_bench_moves_one_servo_in_steps);
+    RUN_TEST(test_bench_starts_from_rest_pose);
+    RUN_TEST(test_bench_switches_off_when_abandoned);
+    RUN_TEST(test_bench_esp_reboot_switches_off);
+    RUN_TEST(test_bench_bus_lost);
+    RUN_TEST(test_bench_needs_the_driver);
     return UNITY_END();
 }

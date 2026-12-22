@@ -15,6 +15,8 @@ constexpr uint32_t JOINT_ON_MS = 400;        // un servo alla volta: niente spun
 constexpr uint32_t TRACK_TIMEOUT_MS = 500;
 constexpr uint32_t HEALTH_MS = 1000;
 constexpr uint32_t RETRY_MS = 200;           // fra due tentativi falliti
+constexpr uint32_t BENCH_TIMEOUT_MS = 60000;  // prova abbandonata: meglio spegnere che lasciare un servo sotto sforzo
+constexpr uint8_t BENCH_ONSET = 1;           // se l'ESP si riavvia a meta' prova, l'impulso non passa per una posa: si spegne
 constexpr int MAX_FAILURES = 3;
 constexpr int RESTART_BUS_EVERY = 10;        // tentativi falliti fra un riavvio e l'altro della periferica I2C
 constexpr float MAX_DRIFT_DEG = 3.0f;        // scarto ammesso fra il punto di partenza verificato e quello reale
@@ -35,6 +37,7 @@ const char* toString(State s) {
         case State::Ready: return "ready";
         case State::Holding: return "holding";
         case State::Fault: return "fault";
+        case State::Bench: return "bench";
     }
     return "?";
 }
@@ -170,6 +173,7 @@ void Controller::tick(uint32_t now) {
         for (auto& j : joints_) j.step(arm::CONTROL_DT);
 
     if (busLost_ || releasePending_) recover(now);
+    else if (state_ == State::Bench) updateBench(now);
     else if (powered() > 0 && !sim_) updateHardware(now);
     else if (powered() == 0 && scanAddress_ == 0 && due(now, probeAt_)) probeDriver(now);
 
@@ -185,6 +189,8 @@ int Controller::powered() const {
 
 OrderResult Controller::apply(const Order& o, uint32_t now) {
     if (busLost_ || releasePending_) return OrderResult::Refused;
+    if (o.type == Order::Type::Bench) return bench(o, now);
+    if (state_ == State::Bench) return OrderResult::Refused;
     if (o.type == Order::Type::Arm) return startArming(o, now);
     if (powered() < NUM_JOINTS || (state_ != State::Ready && state_ != State::Holding)) return OrderResult::Refused;
     // Il percorso e' stato verificato da o.from: se nel frattempo il braccio e' altrove, la verifica non vale
@@ -234,9 +240,69 @@ OrderResult Controller::startArming(const Order& o, uint32_t now) {
     return OrderResult::Applied;
 }
 
+// Un servo solo, a impulsi in us. Il primo ordine lo accende nella sua posa di riposo, qualunque us abbia chiesto: da li' ci
+// si sposta a piccoli passi. Non passa dagli angoli, quindi alla fine la posa e' sconosciuta.
+OrderResult Controller::bench(const Order& o, uint32_t now) {
+    if (state_ == State::Bench) {
+        const float start = pwm::benchStartUs(arm::JOINTS[benchJoint_]);
+        const float target = o.us == 0 ? start : o.us;
+        if (o.joint != benchJoint_ || (target != start && std::fabs(target - benchUs_) > pwm::BENCH_STEP_US + 0.5f)) return OrderResult::Refused;
+        benchTargetUs_ = target;
+        benchSeenAt_ = now;
+        return OrderResult::Applied;
+    }
+    if (state_ != State::Disarmed || !driverOk_ || !o.confirmed) return OrderResult::Refused;
+    driverOk_ = pca_.init();  // parte da tutte le uscite spente
+    if (!driverOk_) return OrderResult::Refused;
+    mayAdopt_ = poseKnown_ = false;
+    benchJoint_ = o.joint;
+    benchUs_ = benchTargetUs_ = pwm::benchStartUs(arm::JOINTS[o.joint]);
+    lastCount_[benchJoint_] = 0;
+    on_[benchJoint_] = true;
+    benchSeenAt_ = now;
+    healthAt_ = now + HEALTH_MS;
+    fault_ = warning_ = "";
+    state_ = State::Bench;
+    return OrderResult::Applied;
+}
+
+// Al contrario del braccio armato, qui nel dubbio si spegne: c'e' un servo solo e il braccio e' sostenuto a mano.
+void Controller::updateBench(uint32_t now) {
+    if (now - benchSeenAt_ > BENCH_TIMEOUT_MS) {
+        release(now);
+        if (state_ == State::Disarmed) warning_ = "prova al banco spenta: nessun comando da 60 s";
+        return;
+    }
+    if (due(now, healthAt_)) {
+        Pca9685::Health h = pca_.check();
+        if (h == Pca9685::Health::NoAnswer) h = pca_.check();
+        if (h == Pca9685::Health::Lost) {
+            enterFault(FAULT_RESET);
+            return;
+        }
+        if (h == Pca9685::Health::NoAnswer) {
+            release(now);
+            return;
+        }
+        healthAt_ = now + HEALTH_MS;
+    }
+    const float step = pwm::BENCH_US_PER_S * arm::CONTROL_DT;
+    benchUs_ += pwm::clampf(benchTargetUs_ - benchUs_, -step, step);
+    const uint16_t count = pwm::usToCount(benchUs_);
+    if (count == lastCount_[benchJoint_]) return;
+    const uint8_t channel = static_cast<uint8_t>(arm::JOINTS[benchJoint_].channel);
+    maybePulsing_ = true;
+    if (!pca_.setCount(channel, count, BENCH_ONSET) && !pca_.setCount(channel, count, BENCH_ONSET)) {
+        release(now);
+        return;
+    }
+    lastCount_[benchJoint_] = count;
+}
+
 void Controller::hold() {
     tracking_ = false;
-    if (releasePending_) {  // chi preme Ferma dopo un release non ancora eseguito vuole che il braccio resti su
+    benchTargetUs_ = benchUs_;
+    if (releasePending_ && benchJoint_ < 0) {  // chi preme Ferma dopo un release non ancora eseguito vuole che il braccio resti su
         releasePending_ = false;
         warning_ = busLost_ ? WARN_BUS : "";
     }
@@ -277,6 +343,7 @@ void Controller::finishRelease() {
         joints_[i].reset(hardware_[i]);
         on_[i] = false;
     }
+    benchJoint_ = -1;
     maybePulsing_ = busLost_ = releasePending_ = tracking_ = poseKnown_ = false;
     fault_ = warning_ = "";
     state_ = State::Disarmed;
@@ -289,6 +356,7 @@ void Controller::enterFault(const char* reason) {
         joints_[i].reset(hardware_[i]);
         on_[i] = false;
     }
+    benchJoint_ = -1;
     driverOk_ = tracking_ = busLost_ = releasePending_ = poseKnown_ = false;
     fault_ = reason;
     warning_ = "";
@@ -506,6 +574,7 @@ void Controller::diagnosticsStep() {
 void Controller::publish() {
     bool moving = false;
     for (const auto& j : joints_) moving = moving || !j.settled();
+    if (state_ == State::Bench) moving = benchUs_ != benchTargetUs_;
     const int on = powered();
     portENTER_CRITICAL(&mux_);
     shared_.state = state_;
@@ -517,6 +586,9 @@ void Controller::publish() {
     shared_.sim = sim_;
     shared_.moving = moving && on > 0;
     shared_.powered = on;
+    shared_.benchJoint = benchJoint_;
+    shared_.benchUs = benchUs_;
+    shared_.benchTargetUs = benchTargetUs_;
     shared_.doneSeq = doneSeq_;
     shared_.doneResult = doneResult_;
     shared_.releasesDone = releasesDone_;

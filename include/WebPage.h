@@ -202,14 +202,14 @@ function showDiag(d) {
 }
 
 // ---------- Stato ----------
-const STATES = { disarmed: ['Disarmato', 'idle'], arming: ['Accensione...', 'warn'], ready: ['Pronto', 'ok'], holding: ['Fermo', 'warn'], fault: ['FAULT', 'bad'] };
+const STATES = { disarmed: ['Disarmato', 'idle'], arming: ['Accensione...', 'warn'], ready: ['Pronto', 'ok'], holding: ['Fermo', 'warn'], fault: ['FAULT', 'bad'], bench: ['Prova al banco', 'warn'] };
 function badge(id, text, cls) { $(id).textContent = text; $(id).className = 'badge ' + cls; }
 
 function render() {
   const s = status;
   const canMove = !!s && s.powered === N && (s.driver || s.sim) && (s.state === 'ready' || s.state === 'holding');
   document.querySelectorAll('[data-move]').forEach(e => { e.disabled = !canMove; });
-  $('arm').disabled = !s || s.state === 'arming' || canMove || (s.powered > 0 && !s.driver && !s.sim);
+  $('arm').disabled = !s || s.state === 'arming' || s.state === 'bench' || canMove || (s.powered > 0 && !s.driver && !s.sim);
   $('release').disabled = !s;
   if (!s) { badge('state', '-', 'idle'); badge('driver', '-', 'idle'); $('fault').textContent = $('warning').textContent = ''; return; }
   const [label, cls] = STATES[s.state] || [s.state, 'warn'];

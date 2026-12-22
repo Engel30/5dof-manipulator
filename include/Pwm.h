@@ -14,12 +14,22 @@ constexpr uint8_t prescaleFor(float oscHz, float hz) { return static_cast<uint8_
 constexpr uint8_t PRESCALE = prescaleFor(OSC_HZ, SERVO_HZ);
 static_assert(PRESCALE >= 3, "prescale fuori dai limiti del chip");
 
+// Prova di un servo da solo (comando bench), per trovarne i fine corsa veri. Impulsi nominali: valgono se OSC_HZ e' giusto.
+constexpr float BENCH_MIN_US = 500.0f, BENCH_MAX_US = 2500.0f;
+constexpr float BENCH_STEP_US = 100.0f;    // passo massimo per comando
+constexpr float BENCH_US_PER_S = 300.0f;   // rampa: circa 27 gradi/s
+
 constexpr float clampf(float v, float lo, float hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
 // Il trim non puo' mai spingere l'impulso oltre gli estremi del servo.
 constexpr float angleToUs(const arm::JointConfig& j, float deg) {
     return clampf(j.pulseMinUs + (clampf(deg, j.minDeg, j.maxDeg) + j.trimDeg) / 180.0f * (j.pulseMaxUs - j.pulseMinUs),
                   j.pulseMinUs, j.pulseMaxUs);
+}
+
+// Dove si accende un servo in prova: la sua posa di riposo, cosi' il braccio resta nella forma prevista.
+constexpr float benchStartUs(const arm::JointConfig& j) {
+    return static_cast<float>(static_cast<int>(angleToUs(j, j.restDeg) + 0.5f));
 }
 
 // Usa il periodo effettivo (prescale intero), non i 20 ms nominali.
