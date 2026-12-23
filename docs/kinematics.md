@@ -11,7 +11,9 @@ Units are millimetres and degrees; radians appear only inside the solver.
 
 The model uses standard (distal) Denavit-Hartenberg parameters:
 
-$$T_i = R_z(\theta_i)\, T_z(d_i)\, T_x(a_i)\, R_x(\alpha_i), \qquad \theta_i = k_i\, q_i - \theta_{0,i}$$
+```math
+T_i = R_z(\theta_i)\, T_z(d_i)\, T_x(a_i)\, R_x(\alpha_i), \qquad \theta_i = k_i\, q_i - \theta_{0,i}
+```
 
 $q_i$ is the servo angle (0 to 180 degrees), $k_i$ a per-joint scale and $\theta_{0,i}$ an offset.
 
@@ -68,11 +70,15 @@ are two redundant degrees of freedom, resolved only by the damping and by the st
 
 The Jacobian column of joint $i$ for a point $p$ is geometric, with the DH scale applied:
 
-$$J_i = k_i \, z_i \times (p - p_i)$$
+```math
+J_i = k_i \, z_i \times (p - p_i)
+```
 
 Each step solves the damped normal equations (a 5x5 system, Cholesky):
 
-$$(J^\top J + \lambda I)\, \Delta q = -J^\top r$$
+```math
+(J^\top J + \lambda I)\, \Delta q = -J^\top r
+```
 
 with $r$ the position error expressed in units of 100 mm, so that residuals and Jacobian entries stay near 1 in single
 precision.
@@ -121,7 +127,9 @@ The weights multiply the residuals, so their effect on the cost is squared.
 With $u$ the unit vector from the camera to the point and $\varphi$ the angle between $e_x$ and $u$, the two residuals
 are the components of $u$ across the optical axis, rescaled so that their length is the whole angle:
 
-$$r_{aim} = \frac{\varphi}{\sqrt{(u \cdot e_y)^2 + (u \cdot e_z)^2}} \begin{pmatrix} u \cdot e_y \\ u \cdot e_z \end{pmatrix}$$
+```math
+r_{aim} = \frac{\varphi}{\sqrt{(u \cdot e_y)^2 + (u \cdot e_z)^2}} \begin{pmatrix} u \cdot e_y \\ u \cdot e_z \end{pmatrix}
+```
 
 Using the sine alone would make a point behind the camera look almost centred. The Jacobian also includes the motion of
 the camera centre, which changes $u$ and matters for nearby points.
@@ -129,9 +137,11 @@ the camera centre, which changes $u$ and matters for nearby points.
 ### Roll
 
 With $w$ the world "up" direction, the part of it visible in the image is $r_y = w \cdot e_y$ and
-$r_z = s\, (w \cdot e_z)$, where $s$ is `upSign`. The roll is $\mathrm{atan2}(r_y, r_z)$, weighted by
+$r_z = s (w \cdot e_z)$, where $s$ is `upSign`. The roll is $\mathrm{atan2}(r_y, r_z)$, weighted by
 
-$$h = \sqrt{r_y^2 + r_z^2}$$
+```math
+h = \sqrt{r_y^2 + r_z^2}
+```
 
 $h$ goes to zero when the camera looks straight up or down, where "horizon" has no meaning, so the roll term fades out.
 
@@ -170,7 +180,9 @@ The floor is a lower bound on base-frame $z$, so a hanging installation needs a 
 `pathBlocked()` checks a straight line in joint space, not just its two ends. The distance any point of the arm can
 travel is bounded by
 
-$$\Delta_{max} = \sum_i R_i \, |k_i \, \Delta q_i|$$
+```math
+\Delta_{max} = \sum_i R_i \, |k_i \, \Delta q_i|
+```
 
 with $R_i$ the maximum distance of the arm from axis $i$ and $\Delta q_i$ in radians. If the clearance at the start of
 an interval plus the clearance at its end is at least the largest motion inside it, no point in between can touch the
@@ -191,7 +203,9 @@ out.
 
 [`Pwm.h`](../firmware/include/Pwm.h) converts a servo angle to a pulse and then to a PCA9685 count:
 
-$$t_{pulse} = 500\,\mu s + \frac{q + trim}{180} \cdot 2000\,\mu s, \qquad count = \mathrm{round}\left(\frac{t_{pulse} \cdot f_{osc}}{prescale + 1}\right)$$
+```math
+t_{pulse} = 500\,\mu s + \frac{q + trim}{180} \cdot 2000\,\mu s, \qquad count = \mathrm{round}\left(\frac{t_{pulse} \cdot f_{osc}}{prescale + 1}\right)
+```
 
 | Quantity | Value |
 |---|---|
