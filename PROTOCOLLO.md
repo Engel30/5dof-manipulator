@@ -27,7 +27,7 @@ messaggio, 115200; le righe che iniziano con `#` sono log). Al massimo 512 byte.
 Campi comuni, tutti facoltativi:
 
 - `req` (intero): torna uguale nella risposta.
-- `speed`: da 0.05 a 1 (default 1).
+- `speed`: da 0.05 a 1 (default 1). Il cursore del sito va da 0.5 (10%) a 1 (100%): più piano il moto è a scatti.
 - `seen` (intero): `uptime_ms` dell'ultimo stato ricevuto. Se è più vecchio di 2 s il comando viene rifiutato: chi lo ha
   mandato non sta vedendo il braccio. Ignorato da `hold`, `release`, `status` e `diag`.
 - `token`: obbligatorio se `API_TOKEN` in `secrets.h` non è vuoto, tranne per `hold`, `status` e `diag`.

@@ -283,7 +283,9 @@ function choose(i, toggle) {
 }
 
 // ---------- Comandi ----------
-const speed = () => +$('speed').value / 100;
+// Sotto meta' velocita' i passi del PCA9685 (0,44 gradi) si vedono e il moto va a scatti: il cursore parte da li'.
+// 10% = 0,5 del protocollo, 100% = 1. Da braccio.py si puo' ancora andare piu' piano.
+const speed = () => Math.round((.5 + (+$('speed').value - 10) / 180) * 1000) / 1000;
 $('speed').addEventListener('input', () => { $('speed-val').textContent = $('speed').value + '%'; });
 function hold() {
   muteDrags();
