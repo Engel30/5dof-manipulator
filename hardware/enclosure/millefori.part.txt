@@ -1,0 +1,17 @@
+partdown 2
+part "Millefori con zoccolo" {
+  // Due file di pin femmina: l'ESP si infila e si sfila. rough: posizione dei fori da misurare.
+  material "FR4" (density: 0.00185 g/mm3)
+  color "#3f8f6a"
+  bought
+  designation "Millefori 30 x 70 mm (o la tua 50 x 70 tagliata)"
+  param mf_x: length = 26 in 20..28 "Distanza fori, larghezza"
+  param mf_y: length = 66 in 56..68 "Distanza fori, lunghezza"
+  param zoccolo: length = 8.5 in 4..9 "Altezza dei pin femmina"
+  sketch p on xy(3) { s = rect(30, 70, center: [-26.2, -22.4]) - repeat(circle(d: 2.1), at: grid(center: [-26.2, -22.4], count: [2, 2], step: [mf_x, mf_y])) }
+  scheda = extrude(p, 1.6)
+  sketch z_p on scheda.top { a = rect(2.5, 55.9, center: [-37.63, -24]) + rect(2.5, 55.9, center: [-14.77, -24]) }
+  pin_femmina = extrude(z_p, zoccolo)
+  color pin_femmina "#5a5d63"
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

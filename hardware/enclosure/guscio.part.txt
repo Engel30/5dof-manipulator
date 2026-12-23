@@ -1,0 +1,57 @@
+partdown 2
+part "Rosone" {
+  material "PLA"
+  color "#3f6fb5"
+  made by print(walls: 4, infill: 30)
+  or made by print(walls: 4, infill: 30), material "PETG"
+
+  param lato: length = 128 in 124..150 "Lato"
+  param alto: length = 33 in 30..50 "Altezza"
+  param parete: length = 2.4 in 1.6..4 "Spessore pareti"
+  param asta_d: length = 4.5 in 4.2..5.5 "Foro delle aste M4"
+  let bordo = lato / 2
+  let angolo = 42
+
+  // Zero e' la faccia sotto della mensola: il rosone le sta appeso contro.
+  sketch pianta on xy(-alto) { contorno = rect(lato, lato, corner: 16) }
+  corpo = extrude(pianta, alto)
+
+  // Lo smusso in basso si stampa senza supporti e ammorbidisce il bordo a vista.
+  smusso = chamfer(edges(corpo.bottom, corpo.sides), 1.2)
+
+  // Il vuoto lascia i quattro angoli pieni: sono le colonne che portano il carico.
+  sketch vuoto on xy {
+    interno = rect(lato - 2 * parete, lato - 2 * parete, corner: 13.6)
+    angoli = repeat(rect(40, 40, corner: 3), at: grid(center: [0, 0], count: [2, 2], step: [2 * (angolo + 20), 2 * (angolo + 20)]))
+    camera = interno - angoli
+  }
+  camera = cut(vuoto, depth: alto - parete)
+
+  // L'apertura davanti lascia uscire il cassetto.
+  sketch porta_pianta on xz(bordo + 1) { apertura = rect(2 * angolo, alto - parete + 1, center: [0, -(alto - parete - 1) / 2]) }
+  porta = cut(porta_pianta, depth: 20)
+  // Sede del frontale, a filo con il bordo; il fondo resta intero sotto.
+  sketch sede_pianta on xz(bordo + 1) { battuta = rect(100.2, alto - parete + 1, center: [0, -(alto - parete - 1) / 2]) }
+  sede = cut(sede_pianta, depth: 3.8)
+
+  // Bocca dei cavi, dietro: i cavi salgono nella rientranza della base del braccio.
+  sketch bocca_pianta on xy(-alto + 11) { taglio = rect(34, 26, center: [0, 64], corner: 5) }
+  bocca = cut(bocca_pianta, depth: 12)
+
+  // Due ponticelli per legare i cavi con una fascetta: tirando il cavo non lavora la saldatura.
+  sketch ponti_pianta on xy(-alto + parete) { ponti = rect(9, 5, center: [-10, 48.5]) + rect(9, 5, center: [10, 48.5]) }
+  ponti = extrude(ponti_pianta, 6)
+  sketch asole_pianta on xz(-44.5) { asole = rect(5, 2.4, center: [-10, -alto + parete + 1.6]) + rect(5, 2.4, center: [10, -alto + parete + 1.6]) }
+  asole = cut(asole_pianta, depth: 10)
+
+  // Aste M4 passanti, con la sede per rondella e dado autobloccante sotto ogni colonna.
+  assi = hole(corpo.bottom, at: grid(center: [0, 0], count: [2, 2], step: [100, 100]), d: asta_d, counterbore_d: 10.4, counterbore_depth: 6.6)
+  // Fori pilota per le due viti M3 del cassetto.
+  viti = hole(sede.floor, at: [[-44.8, -10], [44.8, -10]], d: 2.6, depth: 14)
+
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame colonne = axis(assi, at: corpo.top)
+  frame corsa = place(origin: [0, 0, 0], z: [0, -1, 0], x: [1, 0, 0])
+  frame appoggio = place(origin: [0, 0, -alto], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(corpo.bottom, at: [0, 0])
+}

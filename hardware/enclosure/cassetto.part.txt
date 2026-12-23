@@ -1,0 +1,76 @@
+partdown 2
+part "Cassetto" {
+  material "PLA"
+  color "#dc6a52"
+  made by print(walls: 3, infill: 25)
+  or made by print(walls: 3, infill: 25), material "PETG"
+
+  param alto: length = 33 in 30..50 "Altezza del rosone"
+  // Fori copiati dal vecchio vassoio, dove jack e interruttore entrano gia'.
+  param tasto_l: length = 30 in 15..32 "Interruttore: larghezza foro"
+  param tasto_h: length = 10 in 9..15 "Interruttore: altezza foro"
+  param jack_d: length = 10 in 6..12 "Jack: foro"
+  let fondo = 2.4 - alto
+  let piano = fondo + 1.8
+  let asse = -9.5
+
+  // Il frontale chiude il rosone a filo e poggia sul suo fondo: tutto il cassetto si stampa piatto.
+  sketch frontale_pianta on xz(61.4) { faccia = rect(99.4, -0.4 - fondo, center: [0, (fondo - 0.4) / 2]) }
+  frontale = extrude(frontale_pianta, 2.6)
+
+  // Il vassoio poggia sul fondo del rosone e scorre fra le colonne.
+  sketch vassoio_pianta on xy(fondo) { pianta = rect(83, 105.6, center: [0, -8.8]) }
+  vassoio = extrude(vassoio_pianta, piano - fondo)
+
+  // Dietro jack e interruttore la parete diventa spessa 5 mm come nel vecchio vassoio: le mollette prendono uguale.
+  sketch spessore_pianta on xy(fondo) { s = rect(52, 2.4, center: [15.5, -60.3]) }
+  spessore = extrude(spessore_pianta, -0.4 - fondo)
+
+  // Guide basse ai lati e recinti: il portafusibile sta sotto l'interruttore, i WAGO al centro.
+  sketch guide_pianta on xy(fondo) {
+    lati = rect(1.4, 105, center: [-40.8, -8.8]) + rect(1.4, 105, center: [40.8, -8.8])
+    fusibile = rect(26, 1.4, center: [25, -43.4])
+    wago = rect(1.4, 28, center: [-10.2, -5]) + rect(1.4, 28, center: [15.2, -5])
+  }
+  guide = extrude(guide_pianta, 4.4)
+
+  // Culla del jack: lo regge da sotto e due spalle dietro prendono la spinta dello spinotto.
+  sketch culla_pianta on xy(fondo) { c = rect(11, 20, center: [0, -49.4]) }
+  culla = extrude(culla_pianta, asse - 6.35 - fondo)
+  sketch spalle_pianta on xy(fondo) { s = rect(3, 2.4, center: [-7.1, -34.7]) + rect(3, 2.4, center: [7.1, -34.7]) }
+  spalle = extrude(spalle_pianta, asse + 4 - fondo)
+
+  // Colonnine: a sinistra la millefori con lo zoccolo dell'ESP, a destra la PCA. rough: fori della millefori da misurare.
+  param mf_x: length = 26 in 20..28 "Millefori: distanza fori, larghezza"
+  param mf_y: length = 66 in 56..68 "Millefori: distanza fori, lunghezza"
+  sketch piedi_esp_pianta on xy(fondo) { p = repeat(circle(d: 5), at: grid(center: [-26.2, -22.4], count: [2, 2], step: [mf_x, mf_y])) }
+  piedi_esp = extrude(piedi_esp_pianta, 4.8)
+  sketch piedi_pca_pianta on xy(fondo) { p = repeat(circle(d: 5), at: grid(center: [28.8, 10], count: [2, 2], step: [19, 56])) }
+  piedi_pca = extrude(piedi_pca_pianta, 4.8)
+  viti_esp = hole(piedi_esp.top, at: grid(center: [-26.2, -22.4], count: [2, 2], step: [mf_x, mf_y]), d: 1.7, depth: 3.7)
+  viti_pca = hole(piedi_pca.top, at: grid(center: [28.8, 10], count: [2, 2], step: [19, 56]), d: 2.1, depth: 3.7)
+  // Fermo dietro la millefori: prende la spinta della spina USB.
+  sketch fermo_pianta on xy(fondo) { f = rect(20, 3, center: [-26.2, 14.3]) }
+  fermo = extrude(fermo_pianta, 9)
+
+  // Una fascetta passa qui e tiene giu' il jack.
+  sketch fascetta_pianta on yz(15) { f = rect(4.5, 2, center: [-46, asse - 9]) }
+  fascetta = cut(fascetta_pianta, depth: 25)
+  param usb_l: length = 24 in 12..26 "Finestra USB: larghezza"
+  param usb_h: length = 8 in 6..10 "Finestra USB: altezza"
+  // Davanti: le due USB dell'ESP, jack e interruttore. Il foro del jack del jack e' aperto in alto: ci scende da sopra.
+  sketch fori_pianta on frontale.front {
+    jack = circle(d: jack_d, center: [0, asse]) + rect(jack_d, 14, center: [0, asse + 7])
+    tasto = rect(tasto_l, tasto_h, center: [25, asse])
+    usb = rect(usb_l, usb_h, center: [-26.2, piano + 18.8], corner: 3)
+  }
+  fori = cut(fori_pianta, depth: 5.2)
+  viti = hole(frontale.front, at: [[-44.8, -10], [44.8, -10]], d: 3.4, countersink_d: 6.4)
+
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame tavola = place(origin: [0, 0, piano], z: [0, 0, 1], x: [1, 0, 0])
+  frame comandi = place(origin: [0, 0, asse], z: [0, 0, 1], x: [1, 0, 0])
+  frame corsa = place(origin: [0, 0, 0], z: [0, -1, 0], x: [1, 0, 0])
+  frame sedi_viti = axis(viti, at: frontale.front)
+  frame print_bed = place(vassoio.bottom, at: [0, 0])
+}

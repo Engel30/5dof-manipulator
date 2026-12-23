@@ -1,0 +1,520 @@
+{
+ "title": "Build it",
+ "about": "Stampa, montaggio e fissaggio alla mensola",
+ "show": "build",
+ "format": "2.126",
+ "tools": [
+  "Stampante 3D",
+  "Saldatore e stagno",
+  "Tester",
+  "Calibro",
+  "Cacciavite piccolo",
+  "Trapano, punte per legno da 4,5 e 10,5 mm",
+  "Chiave a tubo da 7 mm, lunga",
+  "Brugola da 2 mm",
+  "Seghetto per metalli"
+ ],
+ "buy": [
+  {
+   "name": "Pin femmina passo 2,54, file da 22",
+   "note": "Da aggiungere. Conta prima i pin della tua scheda",
+   "count": 2
+  },
+  {
+   "name": "Cavetti Dupont femmina-femmina da 10 cm",
+   "note": "Da aggiungere, fra millefori e PCA9685",
+   "count": 4
+  },
+  {
+   "name": "Pin maschio passo 2,54, fila da 4",
+   "note": "Da aggiungere, sulla millefori per i cavetti",
+   "count": 1
+  },
+  {
+   "name": "Fusibile mini a lama da 5 A",
+   "note": "Da aggiungere, di scorta",
+   "count": 1
+  },
+  {
+   "name": "Viti autofilettanti 2 x 5 mm",
+   "note": "Da aggiungere, per la millefori",
+   "count": 4
+  },
+  {
+   "name": "Viti autofilettanti 2,5 x 5 mm",
+   "note": "Da aggiungere, per la PCA9685",
+   "count": 4
+  },
+  {
+   "name": "Fascette da 2,5 mm, lunghe 20 cm",
+   "note": "Da aggiungere",
+   "count": 3
+  },
+  {
+   "name": "Nastro biadesivo spesso",
+   "note": "Da aggiungere, sotto i WAGO"
+  },
+  {
+   "name": "Ce l'hai già: la seconda scheda ESP32-S3",
+   "count": 1
+  },
+  {
+   "name": "Ce l'hai già: PCA9685",
+   "count": 1
+  },
+  {
+   "name": "Ce l'hai già: jack con morsetti e alimentatore",
+   "count": 1
+  },
+  {
+   "name": "Ce l'hai già: interruttore a bilanciere",
+   "count": 1
+  },
+  {
+   "name": "Ce l'hai già: morsetti WAGO con supporto",
+   "count": 1
+  },
+  {
+   "name": "Ce l'hai già: cavi e prolunghe dei servo"
+  }
+ ],
+ "before": [
+  {
+   "title": "Cosa hai e cosa aggiungi",
+   "note": "Restano: ESP32-S3, PCA9685, jack, interruttore, WAGO, cavi dei servo e firmware.\nAggiungi: due file di pin femmina, una millefori, quattro cavetti, un portafusibile in linea.\nPer appenderlo servono anche aste, dadi e rondelle M4."
+  },
+  {
+   "title": "Misura i tuoi pezzi",
+   "note": "Li ho misurati dalla foto: possono sbagliare di 2 mm.\nScheda ESP: 28 x 63 mm, file di pin a 22,9 mm, due USB a 11 mm l'una dall'altra.\nPin femmina: alti 8,5 mm. Se sono diversi cambia il parametro, o la finestra USB non torna.\nFori della millefori: 26 x 66 mm. WAGO: 30 x 24 mm, alti 14.\nCavi servo piegati: 27 mm dalla faccia sotto la PCA."
+  },
+  {
+   "title": "Misura la corrente",
+   "note": "Con il braccio di adesso: fermo, in posa e in movimento. Controlla prima la portata del tester.\nIl fusibile da 5 A è una scelta prudente provvisoria: la portata del tuo jack non la conosciamo."
+  },
+  {
+   "title": "Controlla dentro la mensola",
+   "note": "Cerca la staffa interna con un magnete o un cercametalli.\nI quattro fori stanno a 5 e 15 cm dal muro, a 10 cm l'uno dall'altro.\nSe un foro cade sulla staffa, sposta tutto di lato. Non forare la staffa.\nControlla anche il peso massimo indicato dal produttore: contano il braccio e ciò che c'è sopra."
+  },
+  {
+   "title": "Controlla come è stampata la base",
+   "note": "Apri il file di stampa della base del braccio e guarda pareti e riempimento.\nCon 3 pareti e 20% la prova di carico non raggiunge il margine scelto.\nCon PLA, 6 pareti e 50% lo raggiunge, come stima. Se è più leggera, ristampala prima di appendere il braccio."
+  }
+ ],
+ "making": [],
+ "steps": [
+  {
+   "title": "Salda lo zoccolo dell'ESP",
+   "note": "Infila i pin femmina sull'ESP per tenerli dritti, salda un pin per lato, controlla, poi gli altri.\nSaldando scalda poco: con la scheda infilata, solo i primi due pin. Poi sfilala.\nSotto la millefori salda la fila da 4 pin maschio, collegata a 3V3, GND, GPIO 8 e GPIO 9.\nDue fili corti per 5V e GND, che andranno ai WAGO.\nCol tester: 5V, 3V3 e GND non devono toccarsi.",
+   "show": [
+    "millefori"
+   ]
+  },
+  {
+   "title": "Libera la PCA9685",
+   "note": "Alimentatore staccato. Fotografa i fili.\nLa PCA è unita alla vecchia millefori da una fila di pin: dissaldala, oppure taglia i pin.\nI segnali ci sono anche sui pin dall'altro lato: userai quelli.",
+   "show": [
+    "pca"
+   ]
+  },
+  {
+   "title": "Appoggia fusibile e WAGO",
+   "note": "Portafusibile sul fondo, dietro il frontale: finirà sotto l'interruttore.\nWAGO fra i due bordini, con un pezzo di biadesivo.",
+   "moves": [
+    {
+     "add": "fusibile",
+     "on": "cassetto",
+     "from": "+z"
+    },
+    {
+     "add": "wago",
+     "on": "cassetto",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "Avvita millefori e PCA",
+   "note": "PCA con i pin liberi verso il frontale.\nQuattro viti per scheda, senza forzare.",
+   "moves": [
+    {
+     "add": "millefori",
+     "on": "cassetto",
+     "from": "+z"
+    },
+    {
+     "add": "pca",
+     "on": "cassetto",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "Metti il jack",
+   "note": "Scende dall'alto nell'asola, con i morsetti verso il fondo.\nUna fascetta attorno al corpo e sotto la culla lo tiene giù.",
+   "moves": [
+    {
+     "add": "jack",
+     "on": "cassetto",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "Infila l'interruttore",
+   "note": "Da davanti, finché scatta. Il foro è uguale a quello del vecchio vassoio.",
+   "moves": [
+    {
+     "add": "interruttore",
+     "on": "cassetto",
+     "from": "-y",
+     "by": "press"
+    }
+   ]
+  },
+  {
+   "title": "Collega l'alimentazione",
+   "note": "Come adesso, con il fusibile in più sul positivo.\nPositivo: jack, fusibile, interruttore, WAGO. Negativo: dal jack dritto ai WAGO.\nDai WAGO: due fili al morsetto della PCA, due alla millefori (5V e GND).\nIsola le linguette dell'interruttore.",
+   "wires": [
+    {
+     "color": [
+      "red"
+     ],
+     "d": 2,
+     "ends": [
+      "attached",
+      "attached"
+     ],
+     "from": [
+      "jack",
+      2.5,
+      -30,
+      0
+     ],
+     "to": [
+      "fusibile",
+      12,
+      -51,
+      6
+     ]
+    },
+    {
+     "color": [
+      "red"
+     ],
+     "d": 2,
+     "ends": [
+      "attached",
+      "solder"
+     ],
+     "from": [
+      "fusibile",
+      38,
+      -51,
+      6
+     ],
+     "to": [
+      "interruttore",
+      35,
+      -34,
+      0
+     ]
+    },
+    {
+     "color": [
+      "red"
+     ],
+     "d": 2,
+     "ends": [
+      "solder",
+      "attached"
+     ],
+     "from": [
+      "interruttore",
+      25,
+      -34,
+      0
+     ],
+     "to": [
+      "wago",
+      5.8,
+      -20,
+      6
+     ]
+    },
+    {
+     "color": [
+      "black"
+     ],
+     "d": 2,
+     "ends": [
+      "attached",
+      "attached"
+     ],
+     "from": [
+      "jack",
+      -2.5,
+      -30,
+      0
+     ],
+     "to": [
+      "wago",
+      -0.8,
+      -20,
+      6
+     ]
+    },
+    {
+     "color": [
+      "red"
+     ],
+     "d": 2,
+     "ends": [
+      "attached",
+      "attached"
+     ],
+     "from": [
+      "wago",
+      5.8,
+      10,
+      6
+     ],
+     "to": [
+      "pca",
+      33,
+      11.5,
+      13
+     ]
+    },
+    {
+     "color": [
+      "black"
+     ],
+     "d": 2,
+     "ends": [
+      "attached",
+      "attached"
+     ],
+     "from": [
+      "wago",
+      -0.8,
+      10,
+      6
+     ],
+     "to": [
+      "pca",
+      33,
+      7.5,
+      13
+     ]
+    },
+    {
+     "color": [
+      "red"
+     ],
+     "d": 1.4,
+     "ends": [
+      "attached",
+      "solder"
+     ],
+     "from": [
+      "wago",
+      5.8,
+      10,
+      9
+     ],
+     "to": [
+      "millefori",
+      -12.2,
+      9,
+      4.6
+     ]
+    },
+    {
+     "color": [
+      "black"
+     ],
+     "d": 1.4,
+     "ends": [
+      "attached",
+      "solder"
+     ],
+     "from": [
+      "wago",
+      -0.8,
+      10,
+      9
+     ],
+     "to": [
+      "millefori",
+      -12.2,
+      11.5,
+      4.6
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Collega millefori e PCA",
+   "note": "Quattro cavetti: 3V3 con VCC, GND con GND, GPIO 8 con SDA, GPIO 9 con SCL.\nSono gli stessi pin di adesso: il firmware non cambia.\nLeggi le scritte sulla PCA, non contare i pin.",
+   "show": [
+    "millefori",
+    "pca"
+   ]
+  },
+  {
+   "title": "Infila l'ESP nello zoccolo",
+   "note": "USB verso il frontale, antenna verso il fondo. Conta i pin: spostato di uno si può bruciare.\nPer cambiarlo basta sfilarlo dritto.",
+   "moves": [
+    {
+     "add": "esp",
+     "on": "millefori",
+     "from": "+z",
+     "by": "press"
+    }
+   ]
+  },
+  {
+   "title": "Provalo sul banco, senza servo",
+   "note": "Carica il firmware dalla USB, con l'interruttore spento.\nPoi stacca la USB e accendi: 5 V sul morsetto della PCA, con il più al posto giusto.\nLa pagina del braccio deve vedere la PCA.\nSpegni e stacca l'alimentatore.",
+   "show": [
+    "cassetto"
+   ]
+  },
+  {
+   "title": "Segna e fora la mensola",
+   "note": "Libera la mensola. Centro del rosone a 10 cm dal muro.\nTieni il rosone sotto come dima e fai i quattro fori da 4,5 mm, dritti.\nPoi allargali a 10,5 mm, metà da sotto e metà da sopra, per non scheggiare.\nOcchiali: la polvere ti cade addosso.",
+   "mark": {
+    "parts": [
+     "guscio"
+    ],
+    "on": "mensola",
+    "from": "-z"
+   },
+   "show": [
+    "mensola"
+   ]
+  },
+  {
+   "title": "Appoggia la piastra sopra",
+   "note": "I quattro distanziali entrano nei fori.\nSono pensati per prendere loro la stretta dei dadi, invece del pannello cavo.",
+   "moves": [
+    {
+     "add": "piastra",
+     "on": "mensola",
+     "from": "+z"
+    }
+   ]
+  },
+  {
+   "title": "Infila le aste con dado e rondella",
+   "note": "Taglia le aste a {aste.lunga as length} e sbava le punte.\nDado a filo in cima, poi giù da sopra.",
+   "moves": [
+    {
+     "add": "rondelle_sopra",
+     "on": "piastra",
+     "from": "+z"
+    },
+    {
+     "add": "aste",
+     "on": "piastra",
+     "from": "+z"
+    },
+    {
+     "add": "dadi_sopra",
+     "on": "aste",
+     "from": "+z",
+     "by": "screw",
+     "with": "wrench"
+    }
+   ]
+  },
+  {
+   "title": "Lega i cavi servo nel rosone",
+   "note": "Fallo sul banco, con le prolunghe che usi già. Passale dalla bocca dietro e numerale.\nFermale ai due ponticelli con le fascette.\nLascia dentro abbastanza cavo da sfilare tutto il cassetto: circa 20 cm. Se non bastano, tieni il cassetto vicino quando lo apri.",
+   "show": [
+    "guscio"
+   ]
+  },
+  {
+   "title": "Avvita il rosone sotto la mensola",
+   "note": "Apertura del cassetto verso la sedia.\nRondella piccola e dado autobloccante in ogni angolo: non deve sporgere. Stringi a croce, finché non si muove: non schiacciare la plastica.",
+   "moves": [
+    {
+     "add": "guscio",
+     "on": "mensola",
+     "from": "-z"
+    },
+    {
+     "add": "rondelle_rosone",
+     "on": "guscio",
+     "from": "-z"
+    },
+    {
+     "add": "dadi_rosone",
+     "on": "aste",
+     "from": "-z",
+     "by": "screw",
+     "with": "wrench"
+    }
+   ]
+  },
+  {
+   "title": "Appendi il braccio",
+   "note": "In due: uno regge il braccio finché i quattro dadi non sono stretti.\nRientranza della base verso il muro. Collega i servo alle prolunghe secondo i numeri.\nRondelle larghe da 12 mm e dadi autobloccanti: su con la chiave a tubo lunga, stretti ma senza schiacciare la plastica.",
+   "moves": [
+    {
+     "add": "base_braccio",
+     "on": "guscio",
+     "from": "-z"
+    },
+    {
+     "add": "rondelle_base",
+     "on": "base_braccio",
+     "from": "-z"
+    },
+    {
+     "add": "dadi_base",
+     "on": "aste",
+     "from": "-z",
+     "by": "screw",
+     "with": "wrench"
+    }
+   ]
+  },
+  {
+   "title": "Collega i servo e chiudi il cassetto",
+   "note": "Stessi canali di adesso: base 7, spalla 0, gomito 1, avambraccio 2, polso 3.\nPiega i cavi verso il fondo: devono restare sotto il bordo.\nSpingi piano, poi due viti M3 x 12.\nLa USB dell'ESP si raggiunge dalla finestra davanti, senza aprire.",
+   "moves": [
+    {
+     "add": "spinotti",
+     "on": "pca",
+     "from": "+z",
+     "by": "press"
+    },
+    {
+     "add": "cassetto",
+     "on": "guscio",
+     "from": "-y"
+    },
+    {
+     "add": "viti",
+     "on": "cassetto",
+     "from": "-y",
+     "by": "screw",
+     "with": "hex_key"
+    }
+   ]
+  },
+  {
+   "title": "Prima accensione",
+   "note": "Tira piano la base con la mano: non deve muoversi.\nReggi il braccio, libera lo spazio sotto e comanda un servo alla volta.\nSenza impulsi il braccio cade: non starci sotto.\nRicontrolla i dadi dopo una settimana.",
+   "show": [
+    "guscio",
+    "base_braccio"
+   ]
+  }
+ ],
+ "made": {
+  "base_braccio.part": "none"
+ }
+}

@@ -1,0 +1,11 @@
+partdown 2
+part "Rondella M4" {
+  material "304 stainless"
+  color "#c9ccd1"
+  bought
+  designation "ISO 7089 M4"
+  param quota: length = 0 in -100..100 "Quota"
+  sketch s on xy(quota) { e = circle(d: 9) - circle(d: 4.3) }
+  rondella = extrude(s, 0.8)
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

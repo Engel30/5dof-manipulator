@@ -1,0 +1,17 @@
+partdown 2
+part "Morsetti WAGO" {
+  // Quelli di oggi, con il loro supporto. rough: ingombro misurato dalla foto, levette chiuse.
+  material "ABS"
+  color "#c9ccd1"
+  bought
+  designation ""
+  sketch p on xy { s = rect(24, 30, center: [2.5, -5], corner: 1.5) }
+  corpo = extrude(p, 12)
+  sketch l on corpo.top { s = rect(4.4, 9, center: [5.8, -14.5]) + rect(4.4, 9, center: [5.8, 4.5]) }
+  leve_piu = extrude(l, 1.5)
+  sketch m on corpo.top { s = rect(4.4, 9, center: [-0.8, -14.5]) + rect(4.4, 9, center: [-0.8, 4.5]) }
+  leve_meno = extrude(m, 1.5)
+  color leve_piu "#e08a2c"
+  color leve_meno "#3f7fc4"
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

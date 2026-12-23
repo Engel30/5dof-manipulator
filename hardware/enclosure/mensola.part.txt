@@ -1,0 +1,13 @@
+partdown 2
+part "Mensola LACK (pezzo)" {
+  // LACK 110 x 26 x 5 cm, qui solo 30 cm. rough: peso indicativo, staffa interna non disegnata.
+  material "Pannello alveolare" (density: 0.00025 g/mm3)
+  color "#d9c3a0"
+  bought
+  designation ""
+  param spessore: length = 50 in 18..60 "Spessore"
+  sketch pianta on xy { contorno = rect(300, 260, center: [0, -30]) }
+  corpo = extrude(pianta, spessore)
+  fori = hole(corpo.bottom, at: grid(center: [0, 0], count: [2, 2], step: [100, 100]), d: 10.5)
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,51 @@
+partdown 2
+assembly "Rosone elettronica del braccio" {
+  param mensola_t: length = 50 in 18..60 "Spessore della mensola"
+  param rosone_h: length = 33 in 30..50 "Altezza del rosone"
+  use guscio = part("guscio.part", alto: rosone_h)
+  use cassetto = part("cassetto.part", alto: rosone_h)
+  use piastra = part("piastra.part", mensola: mensola_t)
+  use mensola = part("mensola.part", spessore: mensola_t)
+  use base_braccio = part("base_braccio.part")
+  use aste = part("asta.part", copies: 4, sopra: mensola_t + 8.6, sotto: rosone_h + 12)
+  use dadi_sopra = part("dado.part", copies: 4, quota: mensola_t + 3.8)
+  use dadi_rosone = part("dado.part", copies: 4, quota: 0.8 - rosone_h)
+  use dadi_base = part("dado.part", copies: 4, quota: -rosone_h - 11)
+  use rondelle_sopra = part("rondella.part", copies: 4, quota: mensola_t + 3)
+  use rondelle_rosone = part("rondella.part", copies: 4, quota: 5.8 - rosone_h)
+  use rondelle_base = part("rondella_larga.part", copies: 4, quota: -rosone_h - 6)
+  use viti = part("vite.part", copies: 2)
+  use jack = part("jack.part")
+  use interruttore = part("interruttore.part")
+  use fusibile = part("fusibile.part")
+  use wago = part("wago.part")
+  use millefori = part("millefori.part")
+  use esp = part("esp.part")
+  use pca = part("pca.part")
+  use spinotti = part("spinotti.part")
+
+  // Il cassetto esce verso la sedia, tolte le due viti.
+  joint cassetto_scorre = prismatic(guscio.corsa, cassetto.corsa, limit: 0..110, same_way: true)
+  joint j_piastra = fixed(guscio.zero, piastra.zero, same_way: true)
+  joint j_mensola = fixed(guscio.zero, mensola.zero, same_way: true)
+  joint j_base = fixed(guscio.appoggio, base_braccio.zero, same_way: true)
+  joint j_aste = fixed(guscio.colonne, aste.zero, same_way: true)
+  joint j_dadi_sopra = fixed(guscio.colonne, dadi_sopra.zero, same_way: true)
+  joint j_dadi_rosone = fixed(guscio.colonne, dadi_rosone.zero, same_way: true)
+  joint j_dadi_base = fixed(guscio.colonne, dadi_base.zero, same_way: true)
+  joint j_rondelle_sopra = fixed(guscio.colonne, rondelle_sopra.zero, same_way: true)
+  joint j_rondelle_rosone = fixed(guscio.colonne, rondelle_rosone.zero, same_way: true)
+  joint j_rondelle_base = fixed(guscio.colonne, rondelle_base.zero, same_way: true)
+  joint j_viti = fixed(cassetto.sedi_viti, viti.testa, same_way: true)
+  joint j_jack = fixed(cassetto.comandi, jack.zero, same_way: true)
+  joint j_interruttore = fixed(cassetto.comandi, interruttore.zero, same_way: true)
+  joint j_fusibile = fixed(cassetto.tavola, fusibile.zero, same_way: true)
+  joint j_wago = fixed(cassetto.tavola, wago.zero, same_way: true)
+  joint j_millefori = fixed(cassetto.tavola, millefori.zero, same_way: true)
+  joint j_esp = fixed(cassetto.tavola, esp.zero, same_way: true)
+  joint j_pca = fixed(cassetto.tavola, pca.zero, same_way: true)
+  joint j_spinotti = fixed(cassetto.tavola, spinotti.zero, same_way: true)
+  // Le viti M3 si filettano da sole nella plastica.
+  fit viti_filetto = threaded(viti, guscio, pitch: 0.5)
+  pose aperto = [cassetto_scorre: 70]
+}

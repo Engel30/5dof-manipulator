@@ -1,0 +1,21 @@
+partdown 2
+part "Jack con morsetti a vite" {
+  // Quello di oggi. Foro 10 mm dal vecchio vassoio. rough: corpo misurato dalla foto.
+  material "ABS"
+  color "#5a5d63"
+  bought
+  designation ""
+  sketch naso_p on xz(59) { c = circle(d: 9.8, center: [0, 0]) }
+  naso = extrude(naso_p, 5)
+  sketch punta_p on xz(64) { c = circle(d: 7.6, center: [0, 0]) }
+  punta = extrude(punta_p, 4)
+  sketch gola_p on xz(68) { c = circle(d: 5.8, center: [0, 0]) - circle(d: 2, center: [0, 0]) }
+  gola = cut(gola_p, depth: 9)
+  sketch corpo_p on xz(59) { c = rect(14.4, 12.5, center: [0, 0], corner: 1) }
+  corpo = extrude(corpo_p, 23, down: true)
+  sketch mors_p on xz(36) { c = rect(10, 10, center: [0, 0]) }
+  morsetti = extrude(mors_p, 6, down: true)
+  color punta "#c9ccd1"
+  color morsetti "#4f9f9a"
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

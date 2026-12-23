@@ -1,0 +1,12 @@
+partdown 2
+part "Dado M4" {
+  material "304 stainless"
+  color "#8f949c"
+  bought
+  designation "Dado M4 autobloccante DIN 985"
+  param quota: length = 0 in -100..100 "Quota"
+  param alto: length = 5 in 2..6 "Altezza"
+  sketch s on xy(quota) { e = ngon(6, across: 7) - circle(d: 4.05) }
+  dado = extrude(s, alto)
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

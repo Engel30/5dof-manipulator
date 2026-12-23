@@ -1,0 +1,12 @@
+partdown 2
+part "Portafusibile in linea" {
+  // L'unico acquisto elettrico. rough: ingombro tipico, cambia da marca a marca.
+  material "ABS"
+  color "#d98a3d"
+  bought
+  designation "Portafusibile volante mini a lama, con fusibile da 5 A"
+  sketch p on xy { s = rect(26, 13, center: [25, -51.2], corner: 1.5) }
+  s = extrude(p, 12)
+  bordo = fillet(edges(s.top, s.sides), 1)
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

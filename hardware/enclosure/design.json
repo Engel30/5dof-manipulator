@@ -1,0 +1,25 @@
+{
+ "v": 1,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-23T01:50:38Z"
+ },
+ "title": "Rosone con i pezzi attuali",
+ "units": "metric",
+ "up": "z",
+ "couldInjure": true,
+ "suggest": [
+  {
+   "title": "Try it",
+   "about": "Apri il cassetto con il braccio appeso"
+  },
+  {
+   "title": "Build it",
+   "about": "Cosa aggiungere, cavi e fissaggio"
+  },
+  {
+   "title": "Simulate load",
+   "about": "La piastra regge il braccio in moto?"
+  }
+ ]
+}

@@ -1,0 +1,18 @@
+partdown 2
+part "Interruttore a bilanciere" {
+  // Quello di oggi. Foro 30 x 10 mm dal vecchio vassoio. rough: profondita' misurata dalla foto.
+  material "ABS"
+  color "#5a5d63"
+  bought
+  designation ""
+  sketch cornice_p on xz(64) { c = rect(32.4, 13.4, center: [25, 0], corner: 1) }
+  cornice = extrude(cornice_p, 1.6)
+  sketch corpo_p on xz(64) { c = rect(29.6, 9.6, center: [25, 0]) }
+  corpo = extrude(corpo_p, 21, down: true)
+  sketch tasto_p on yz { t = polygon([[-65, -4], [-68.6, -4], [-66.4, 0], [-66.4, 4], [-65, 4]]) }
+  tasto = extrude(tasto_p, 25, from: 12.5)
+  sketch ling_p on xz(43) { f = rect(0.8, 6, center: [25, 0]) + rect(0.8, 6, center: [35, 0]) }
+  linguette = extrude(ling_p, 9, down: true)
+  color linguette "#d9b24a"
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,13 @@
+partdown 2
+part "Asta filettata M4" {
+  material "304 stainless"
+  color "#b9bdc4"
+  bought
+  designation "DIN 976 M4 x {lunga}"
+  param sotto: length = 34 in 25..60 "Sporgenza sotto la mensola"
+  param sopra: length = 58.6 in 20..80 "Sporgenza sopra"
+  let lunga = sopra + sotto
+  sketch s on xy(-sotto) { d = circle(d: 4) }
+  asta = extrude(s, lunga)
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

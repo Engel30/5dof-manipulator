@@ -1,5 +1,5 @@
 #pragma once
-// Parser dei comandi (vedi PROTOCOLLO.md). Dipende solo da ArduinoJson: si prova anche su PC.
+// Parser dei comandi (vedi docs/protocol.md). Dipende solo da ArduinoJson: si prova anche su PC.
 #include <cstddef>
 #include <cstdint>
 #include "ArmConfig.h"

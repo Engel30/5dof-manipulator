@@ -37,7 +37,7 @@ except ImportError:
     from OCP.TDF import TDF_LabelSequence as Labels
 
 ROOT = Path(__file__).resolve().parent.parent
-STEP = ROOT / "hardware/step/Robot - General Assembly (V1 - May 2020).stp"
+STEP = ROOT.parent / "hardware/step/Robot - General Assembly (V1 - May 2020).stp"
 OUT = ROOT / "web/braccio.bin"
 
 # DH di lib/arm_core/src/ArmConfig.h (mm, gradi): a, alpha, d. I theta dell'assieme si cercano sotto.

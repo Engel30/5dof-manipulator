@@ -1,0 +1,165 @@
+<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dove fissare il braccio: simulazione</title>
+<style>
+:root{--bg:#eceae5;--p:#fbfaf7;--t:#23252b;--m:#646770;--l:#d6d2c8;--a:#1f6f5c;--at:#fff;--e:#b3372b}
+@media(prefers-color-scheme:dark){:root{--bg:#17181b;--p:#202226;--t:#e9e8e4;--m:#a5a8af;--l:#3a3d44;--a:#5fc3a8;--at:#10231e;--e:#f08a7c}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--t);display:grid;grid-template-columns:minmax(0,1fr) 380px;height:100vh}
+#scena{position:relative;min-width:0;min-height:0;overflow:hidden}#scena canvas,#occhio canvas{display:block}
+#lato{background:var(--p);border-left:1px solid var(--l);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:18px;margin:0}h2{font-size:13px;margin:0 0 6px;font-weight:600}p{margin:0;color:var(--m)}
+.g{display:flex;flex-wrap:wrap;gap:6px}button{font:inherit;padding:6px 10px;border:1px solid var(--l);border-radius:7px;background:transparent;color:var(--t);cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}button:hover{border-color:var(--a)}button[aria-pressed=true]{background:var(--a);border-color:var(--a);color:var(--at)}button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+#giro{background:var(--a);color:var(--at);border-color:var(--a);font-weight:600}
+#occhio{display:flex;justify-content:center;background:#0c0d0f;border-radius:8px;overflow:hidden;height:270px;align-items:center}
+#didascalia{position:absolute;left:16px;right:16px;bottom:14px;max-width:620px;background:var(--p);border-radius:9px;padding:10px 14px;border:1px solid var(--l)}
+#didascalia b{display:block}#viste{position:absolute;left:16px;top:14px;background:var(--p);padding:6px;border-radius:9px;border:1px solid var(--l)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{font-weight:500;color:var(--m);text-align:right;padding:3px 0 5px}th:first-child,td:first-child{text-align:left}td+td,th+th{padding-left:8px}td{padding-top:5px;padding-bottom:5px;border-top:1px solid var(--l);text-align:right}
+tr.on td{font-weight:600;color:var(--a)}.no{color:var(--e)}label{display:flex;gap:8px;align-items:center}input{accent-color:var(--a)}
+@media(max-width:860px){body{grid-template-columns:1fr;grid-template-rows:56vh auto;height:auto}#lato{border-left:0}}
+</style></head><body>
+<div id="scena"><div id="viste" class="g"></div><div id="didascalia" aria-live="polite"><b id="dt"></b><span id="dd"></span></div></div>
+<div id="lato">
+<div><h1>Dove fissare il braccio</h1><p>Quote dalle foto, ±3 cm.</p></div>
+<div><button id="giro">Avvia il giro</button></div>
+<div><h2>Fissaggio</h2><div class="g" id="fis"></div></div>
+<div><h2>Camera</h2><div class="g" id="for"></div></div>
+<div><h2>Posa</h2><div class="g" id="pos"></div></div>
+<div><h2>Cosa vede la camera</h2><div id="occhio"></div><p id="vede" style="margin-top:6px"></p>
+<label style="margin-top:6px"><input type="checkbox" id="dritto" checked> Raddrizza l'orizzonte via software</label>
+<label><input type="checkbox" id="web"> Ritaglio webcam 16:9 attorno al viso</label></div>
+<div><h2>Confronto</h2><table id="tab"></table><p style="margin-top:6px">Fronte e lato: gradi rispetto al tuo sguardo (0° = di fronte). Piano: scrivania vista da sola. Lavoro: zona del tappetino vista insieme a te. I punti sulla scrivania diventano verdi quando la camera li vede.</p></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="braccio-mesh.js"></script><script src="spazio.js"></script><script src="braccio3d.js"></script>
+<script>
+// Simulazione dei fissaggi: stesse misure, urti e cinematica di spazio.js. Unità cm e gradi.
+const $ = i => document.getElementById(i), R = Math.PI / 180, V = (...a) => new THREE.Vector3(...a);
+const FORMATI = { "3:4": ["Verticale", 3, 4], "4:3": ["Orizzontale", 4, 3] };
+const POSE = { frontale: ["Solo tu, di fronte", "Il più frontale possibile senza passare sopra la mensola. Ritaglio 16:9, senza schermi né piano di lavoro."],
+  lato: ["Solo tu, di lato", "Ripresa di tre quarti o di profilo, con lo stesso ritaglio."],
+  scrivania: ["Solo la scrivania", "Quanta più scrivania possibile in un colpo solo."],
+  insieme: ["Tu e la scrivania", "Testa intera e quanta più zona di lavoro possibile."],
+  spento: ["Senza corrente", "Dove il braccio pende quando i servo sono spenti, se nella caduta non incontra niente."] };
+const DIAG = 72, VEL = [60, 35, 45, 90, 90];  // campo dichiarato (ipotesi: sulla diagonale), velocità massime dei giunti
+// testa intera: cima, mento e lati
+const TESTA = [[80, 60, 79], [80, 37, 72], [71, 48, 76], [89, 48, 76]], TUTTI = [], st = { fis: "appeso", form: "3:4", posa: "insieme" };
+for (let x = 3; x <= 148; x += 7.25) for (let z = 26; z <= 64; z += 6.3) TUTTI.push([x, .5, z]);
+const lavoro = g => g[0] > 45 && g[0] < 140, fis = () => Spazio.FISSAGGI[st.fis];
+const posa = (f, form, n) => n == "spento" ? f.spento : f.pose[form][n], persona = n => n == "frontale" || n == "lato";
+const ostacoli = () => [...Spazio.conScatola(fis()), Spazio.DIVIETO]; // il volume vietato ferma il braccio, non copre la vista
+const mezzi = form => { const [, a, b] = FORMATI[form], h = Math.hypot(a, b), t = Math.tan(DIAG / 2 * R); return [t * a / h, t * b / h]; };
+
+// ---- cosa entra nell'inquadratura ----
+function taglia(a, b, o) { let t0 = 0, t1 = 1; for (const [i, k] of [[0, "x"], [1, "y"], [2, "z"]]) { const d = b[i] - a[i], w = o[k];
+  if (Math.abs(d) < 1e-9) { if (a[i] <= w[0] || a[i] >= w[1]) return false; continue; }
+  let u = (w[0] - a[i]) / d, v = (w[1] - a[i]) / d; if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 >= t1) return false; } return true; }
+function dentro(f, p, w, ost) { const c = f.P[5], v = p.map((k, i) => k - c[i]), d = j => v[0] * f.F[5][0][j] + v[1] * f.F[5][1][j] + v[2] * f.F[5][2][j], z = d(0);
+  return z > 3 && Math.abs(d(1) / z) < w[0] && Math.abs(d(2) / z) < w[1] && !ost.some(o => o.n != "Piano scrivania" && taglia(c, p, o)); }
+function conta(f, form, ost) { const w = mezzi(form), si = TUTTI.map(p => dentro(f, p, w, ost)), L = TUTTI.map(lavoro);
+  return { si, viso: TESTA.every(p => dentro(f, p, w, ost)), tutta: si.filter(Boolean).length / si.length, lavoro: si.filter((s, i) => s && L[i]).length / L.filter(Boolean).length }; }
+
+// ---- stanza ----
+const scena = new THREE.Scene(), ren = new THREE.WebGLRenderer({ antialias: true }), cam = new THREE.PerspectiveCamera(42, 1, 1, 2000);
+$("scena").prepend(ren.domElement); const orb = new THREE.OrbitControls(cam, ren.domElement); orb.maxPolarAngle = 1.75;
+const ren2 = new THREE.WebGLRenderer({ antialias: true }), occhio = new THREE.PerspectiveCamera(50, 1, .5, 900); $("occhio").append(ren2.domElement);
+scena.add(new THREE.HemisphereLight(0xffffff, 0x9a8f7c, .8)); const sole = new THREE.DirectionalLight(0xfff2dd, .55); sole.position.set(150, 190, 210); scena.add(sole);
+const mat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: .8, ...o });
+function box(x, y, z, c, padre = scena) { const m = new THREE.Mesh(new THREE.BoxGeometry(x[1] - x[0], y[1] - y[0], z[1] - z[0]), mat(c)); m.position.set((x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2); padre.add(m); return m; }
+function palla(p, s, c, padre) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), mat(c)); m.scale.set(...s); m.position.set(...p); (padre || scena).add(m); return m; }
+function cil(a, b, r, c, padre, r2 = r) { const A = V(...a), B = V(...b), d = B.clone().sub(A), m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, d.length(), 18), mat(c));
+  m.position.copy(A.add(B).multiplyScalar(.5)); m.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize()); (padre || scena).add(m); return m; }
+box([-1, 260], [-73, 150], [-1, 0], 0xe9e4d8); box([-1, 0], [-73, 150], [0, 230], 0x2b4fa3); box([-1, 260], [-74, -73], [0, 260], 0xa9977d);
+box([0, 151], [-3, 0], [0, 65], 0xd9c7a7); box([149, 151], [-73, -3], [0, 65], 0xcdb894); box([0, 45], [-3, -1], [65, 130], 0xcdb894);
+for (const o of Spazio.OSTACOLI.filter(o => o.n.startsWith("Mensola"))) box(o.x, o.y, o.z, 0xcfae7f);
+box([68, 123.9], [22.5, 52.5], [16, 21], 0x1b1b1e); box([68.8, 123.1], [24.3, 51.8], [21, 21.15], 0x2f4d7a); box([73.5, 118.5], [53, 55.5], [17, 20], 0x222222);
+{ const g = new THREE.Group(); g.position.set(64, 22.5, 21); g.rotation.y = 39 * R; box([-48.9, 0], [0, 29.1], [-5, 0], 0x1b1b1e, g); box([-48.1, -.8], [1.8, 28.4], [0, .15], 0x2f4d7a, g); scena.add(g); }
+cil([61.6, 0, 5.5], [61.6, 60, 5.5], 2, 0x555558);
+box([41, 141], [0, .3], [25, 65], 0x26262a); box([57, 103], [.3, 4], [42, 55.5], 0x3b3b41); for (let r = 0; r < 5; r++) for (let c = 0; c < 20; c++) box([58 + c * 2.2, 59.8 + c * 2.2], [4, 4.5], [43 + r * 2.4, 44.9 + r * 2.4], 0xd6d3c8);
+palla([115.2, 1.5, 49], [3.2, 2, 6.2], 0xeeeeee); { const g = new THREE.Group(); g.position.set(24, .4, 46); g.rotation.y = .25; box([-10, 10], [0, .3], [-14, 14], 0xfaf8f0, g); for (let i = 0; i < 9; i++) box([-8, 5 + (i * 37 % 4)], [.3, .35], [-11 + i * 2.5, -10.5 + i * 2.5], 0x555a66, g); scena.add(g); }
+// persona seduta: occhi a 50 dal piano, 70 dal muro
+{ const g = new THREE.Group(), pelle = 0xd9a483, felpa = 0x3f5c57; scena.add(g);
+  palla([80, 48, 78], [7.6, 11, 9], pelle, g); palla([80, 53, 80.5], [8.3, 8.5, 9.4], 0x3a2a20, g); palla([80, 46.5, 69], [1.1, 1.7, 1.6], pelle, g);
+  for (const s of [-1, 1]) { palla([80 + s * 3, 50, 70.3], [1.3, .9, .7], 0xffffff, g); palla([80 + s * 3, 50, 69.7], [.6, .6, .4], 0x2a2018, g);
+    cil([80 + s * 18, 22, 80], [80 + s * 23, 0, 74], 4.6, felpa, g, 5.4); cil([80 + s * 23, 0, 74], [80 + s * 13, 5, 53], 3.2, felpa, g, 4.4); palla([80 + s * 12.5, 5.2, 51], [3.6, 1.8, 5], pelle, g); }
+  cil([80, 30, 80], [80, 39, 79], 4.6, pelle, g); palla([80, 8, 82], [20, 25, 11], felpa, g); box([60, 100], [-20, 34], [94, 101], 0x33353b, g); box([58, 102], [-30, -23], [55, 98], 0x33353b, g); cil([80, -72, 78], [80, -30, 78], 3, 0x33353b, g); }
+const punti = TUTTI.map(p => { const m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .25, 14), new THREE.MeshBasicMaterial()); m.position.set(p[0], .6, p[2]); m.layers.set(1); scena.add(m); return m; });
+cam.layers.enable(1); // i punti e il cono li vede solo la vista esterna, non la camera del braccio
+let scatola, braccio, cono, zona = null; const camBox = new THREE.Group(); scena.add(camBox);
+const materialeCono = new THREE.MeshBasicMaterial({ color: 0x2fae88, transparent: true, opacity: .13, side: THREE.DoubleSide, depthWrite: false }), lineaCono = new THREE.LineBasicMaterial({ color: 0x2fae88 });
+function libera(o) { if (!o) return; scena.remove(o); o.traverse(n => { if (n.geometry) n.geometry.dispose(); }); }
+
+// ---- disegno di una posa ----
+let q = [...fis().spento], segno = 1, ultimo = null;
+function mostra() {
+  const f = Spazio.fk(q, fis().m), w = mezzi(st.form), vero = Spazio.conScatola(fis()), ost = ostacoli(), r = conta(f, st.form, vero), F = f.F[5], asse = j => V(F[0][j], F[1][j], F[2][j]), c = V(...f.P[5]);
+  const urto = Spazio.urtoVero(f, ost, -.7);
+  libera(braccio); braccio = Braccio3D.gruppo(q, fis().m, !!urto); scena.add(braccio);
+  // camera: asse ottico = x dell'ultimo giunto. Il segno sceglie quale dei due versi è "su" (rotazione di 180 gradi, solo software)
+  const ott = asse(0); if (Math.abs(F[1][2]) > .15) segno = Math.sign(F[1][2]); const su = asse(2).multiplyScalar(segno), dx = ott.clone().cross(su);
+  libera(cono); cono = new THREE.Group(); const ang = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const d = ott.clone().addScaledVector(dx, a * w[0]).addScaledVector(su, b * w[1]);
+    const t = d.y < 0 ? Math.min(75, (0.4 - c.y) / d.y) : 75; return c.clone().addScaledVector(d, Math.max(t, 5)); });
+  const vv = []; ang.forEach((p, i) => { const n = ang[(i + 1) % 4]; vv.push(...c.toArray(), ...p.toArray(), ...n.toArray()); });
+  const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.Float32BufferAttribute(vv, 3)); cono.add(new THREE.Mesh(gg, materialeCono));
+  cono.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(ang.flatMap((p, i) => [c, p, p, ang[(i + 1) % 4]])), lineaCono)); cono.traverse(o => o.layers.set(1)); scena.add(cono);
+  camBox.matrixAutoUpdate = false; camBox.matrix.makeBasis(dx, su, ott.clone().negate()).setPosition(c);
+  r.si.forEach((s, i) => punti[i].material.color.set(s ? 0x18a878 : lavoro(TUTTI[i]) ? 0xd4573f : 0x9a958a));
+  // vista della camera
+  let su2 = su, k = 1; const [, a, b] = FORMATI[st.form], dr = $("dritto").checked, incl = Math.atan2(dx.y, su.y); // inclinazione dell'orizzonte nell'immagine
+  if (dr && Math.hypot(dx.y, su.y) > .1) { su2 = su.clone().multiplyScalar(Math.cos(incl)).addScaledVector(dx, Math.sin(incl)); const s = Math.abs(Math.sin(incl)), co = Math.abs(Math.cos(incl)); k = Math.max(.45, Math.min(1 / (co + s * a / b), 1 / (co + s * b / a))); }
+  occhio.position.copy(c).addScaledVector(ott, 1.5); occhio.up.copy(su2); occhio.lookAt(c.clone().add(ott.clone().multiplyScalar(20))); occhio.fov = 2 * Math.atan(w[1] * k) / R; occhio.aspect = a / b;
+  const tg = $("web").checked && ritaglio(c, ott, dx, su, w); // orizzonte dritto, il più largo che entra nel fotogramma
+  if (tg) { occhio.up.set(0, 1, 0); occhio.lookAt(tg.centro); occhio.fov = 2 * Math.atan(tg.h / 2 / tg.L) / R; occhio.aspect = 16 / 9; }
+  schermo(tg ? [16, 9] : [a, b]); occhio.updateProjectionMatrix();
+  $("vede").innerHTML = urto ? `<span class="no">Attenzione, urta: ${urto.toLowerCase()}</span>` : `Zona di lavoro ${Math.round(r.lavoro * 100)}%, scrivania ${Math.round(r.tutta * 100)}%, testa ${r.viso ? "intera" : "non intera"}. Orizzonte storto di ${Math.round(Math.abs(incl) / R)}°${dr && k < .995 ? `, raddrizzato: resta il ${Math.round(k * 100)}% del lato` : ""}.`;
+  if ($("web").checked && !urto) $("vede").textContent = tg ? `Ritaglio 16:9 di ${Math.round(tg.h * 16 / 9)} × ${tg.h} cm attorno al viso, a ${Math.round(tg.L)} cm. ${tg.h >= 30 ? "" : "Stretto: la testa ci sta a malapena."}` : "Da questa posa un ritaglio 16:9 attorno al viso non ci sta.";
+  ultimo = { urto, ...r }; disegna();
+}
+function ritaglio(c, ott, dx, su, w) { const cen = V(80, 46, 74), v = cen.clone().sub(c), L = v.length(); v.normalize(); if (v.dot(ott) < .5) return null; const r = v.clone().cross(V(0, 1, 0)).normalize(), u = r.clone().cross(v);
+  for (let H = 46; H >= 22; H -= 1) for (let s = 0; s >= -6; s -= 1.5) { const ok = [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([i, j]) => { const d = v.clone().addScaledVector(r, i * H * 8 / 9 / L).addScaledVector(u, (s + j * H / 2) / L), z = d.dot(ott); return Math.abs(d.dot(dx) / z) < w[0] && Math.abs(d.dot(su) / z) < w[1]; });
+    if (ok) return { h: H, L, centro: cen.clone().addScaledVector(u, s) }; } return null; }
+let fmt = ""; function schermo([a, b]) { if (fmt == a + ":" + b + $("occhio").clientWidth) return; fmt = a + ":" + b + $("occhio").clientWidth; const k = Math.min($("occhio").clientWidth / a, 270 / b); ren2.setPixelRatio(Math.min(devicePixelRatio, 2)); ren2.setSize(a * k, b * k); }
+function disegna() { const s = getComputedStyle(document.body); scena.background = new THREE.Color(s.getPropertyValue("--bg").trim()); ren.render(scena, cam); ren2.render(scena, occhio); }
+{ const m = box([-3.1, 3.1], [-.6, .6], [-.4, .9], 0x111114, camBox); m.position.z = .2; const l = cil([0, 0, -.5], [0, 0, -1], .6, 0x3a6ea8, camBox); [m, l].forEach(o => o.layers.set(1)); }
+
+// ---- movimento: percorso senza urti, con le velocità vere dei giunti ----
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+function tratto(a, b, ost, ma, mb) { const n = Math.ceil(Math.max(...a.map((v, i) => Math.abs(v - b[i]))) / 4) || 1; // vicino alla posa di riposo il contatto con la mensola è voluto
+  for (let i = 1; i < n; i++) { const t = i / n, d = Math.min(ma ? t : 1, mb ? 1 - t : 1); if (Spazio.urtoVero(Spazio.fk(mix(a, b, t), fis().m), ost, d < .2 ? -.7 : d < .4 ? .1 : .4)) return false; } return true; }
+function percorso(a, b) { const ost = ostacoli(), rip = p => p.every((v, i) => Math.abs(v - fis().spento[i]) < 1), ra = rip(a), rb = rip(b);
+  if (tratto(a, b, ost, ra, rb)) return [a, b]; let best = null, L = 1e9; const t0 = performance.now(), lung = (x, y) => Math.max(...x.map((v, i) => Math.abs(v - y[i]) / VEL[i]));
+  const casuali = []; while (performance.now() - t0 < (best ? 250 : 900)) { const base = mix(a, b, Math.random()), v = base.map(x => Math.max(0, Math.min(180, x + (Math.random() - .5) * 200))), l = lung(a, v) + lung(v, b);
+    if (l < L && !Spazio.urtoVero(Spazio.fk(v, fis().m), ost, .6)) { if (tratto(a, v, ost, ra, false) && tratto(v, b, ost, false, rb)) { best = [a, v, b]; L = l; } else if (!best && casuali.length < 40) { casuali.push(v);
+      for (const u of casuali) if (u !== v && tratto(a, u, ost, ra, false) && tratto(u, v, ost, false, false) && tratto(v, b, ost, false, rb)) { best = [a, u, v, b]; L = lung(a, u) + lung(u, v) + lung(v, b); break; } } } }
+  return best; }
+let anim = 0, giro = 0; const fermo = matchMedia("(prefers-reduced-motion: reduce)");
+function muovi(b, fine) { cancelAnimationFrame(anim); const p = percorso([...q], [...b]);
+  if (!p) { $("dd").textContent = "Non ho trovato un percorso senza urti da qui: salto alla posa."; q = [...b]; mostra(); fine && fine(); return; }
+  if (fermo.matches) { q = [...b]; mostra(); fine && fine(); return; }
+  let i = 0, t0 = null; const passo = t => { if (t0 === null) t0 = t; const A = p[i], B = p[i + 1], T = Math.max(.3, 1.5 * Math.max(...A.map((v, k) => Math.abs(v - B[k]) / VEL[k]))) * 1000, u = Math.min(1, (t - t0) / T);
+    q = mix(A, B, u * u * (3 - 2 * u)); mostra(); if (u >= 1) { i++; t0 = t; if (i >= p.length - 1) { q = [...b]; mostra(); fine && fine(); return; } } anim = requestAnimationFrame(passo); }; anim = requestAnimationFrame(passo); }
+function vai(n, fine) { st.posa = n; $("web").checked = persona(n); [$("dt").textContent, $("dd").textContent] = POSE[n]; premi(); muovi(posa(fis(), st.form, n), fine); }
+function stop() { giro = 0; $("giro").textContent = "Avvia il giro"; }
+$("giro").onclick = () => { if (giro) { stop(); cancelAnimationFrame(anim); return; } const id = giro = Date.now(), ord = Object.keys(POSE); let i = 0; $("giro").textContent = "Ferma il giro";
+  const next = () => { if (giro !== id) return; vai(ord[i++ % ord.length], () => setTimeout(next, 2600)); }; next(); };
+
+// ---- comandi ----
+const gruppi = {}; function gruppo(id, voci, on) { gruppi[id] = {}; for (const [k, n] of voci) { const b = document.createElement("button"); b.textContent = n; b.onclick = () => on(k); $(id).append(b); gruppi[id][k] = b; } }
+function premi() { for (const [g, v] of [["fis", st.fis], ["for", st.form], ["pos", st.posa]]) for (const k in gruppi[g]) gruppi[g][k].setAttribute("aria-pressed", k == v); }
+function cambia() { $("web").checked = persona(st.posa); stop(); cancelAnimationFrame(anim); const s = fis().scatola; libera(scatola); scatola = box(s.x, s.y, s.z, 0x6b2f3a);
+  if (!zona) { const d = Spazio.DIVIETO; zona = box(d.x, d.y, d.z, 0xd0453a); Object.assign(zona.material, { transparent: true, opacity: .22, depthWrite: false }); zona.layers.set(1); }
+  q = [...posa(fis(), st.form, st.posa)];
+  [$("dt").textContent, $("dd").textContent] = POSE[st.posa]; premi(); tabella(); misura(); }
+gruppo("fis", Object.entries(Spazio.FISSAGGI).map(([k, f]) => [k, f.nome]), k => { st.fis = k; cambia(); });
+gruppo("for", Object.entries(FORMATI).map(([k, f]) => [k, f[0]]), k => { st.form = k; cambia(); });
+gruppo("pos", Object.entries(POSE).map(([k, p]) => [k, p[0]]), k => { stop(); vai(k); });
+function tabella() { const righe = Object.entries(Spazio.FISSAGGI).map(([k, f]) => { const ost = Spazio.conScatola(f), v = n => conta(Spazio.fk(f.pose[st.form][n], f.m), st.form, ost), az = n => { const c = Spazio.fk(f.pose[st.form][n], f.m).P[5]; return Math.round(Math.abs(Math.atan2(c[0] - 80, 71 - c[2])) / R); };
+  return `<tr class="${k == st.fis ? "on" : ""}"><td>${f.nome}</td><td>${az("frontale")}°</td><td>${az("lato")}°</td><td>${Math.round(v("scrivania").tutta * 100)}%</td><td>${Math.round(v("insieme").lavoro * 100)}%</td></tr>`; }).join("");
+  $("tab").innerHTML = `<tr><th></th><th>Fronte</th><th>Lato</th><th>Piano</th><th>Lavoro</th></tr>${righe}`; }
+const VISTE = { Stanza: [[205, 125, 205], [92, 42, 18]], "Di fronte": [[108, 62, 235], [100, 48, 0]], "Dall'alto": [[92, 270, 62], [92, 0, 45]], "Dal tuo posto": [[80, 50, 66], [100, 60, 0]] };
+for (const n in VISTE) { const b = document.createElement("button"); b.textContent = n; b.onclick = () => { cam.fov = n == "Dal tuo posto" ? 75 : 42; cam.updateProjectionMatrix(); cam.position.set(...VISTE[n][0]); orb.target.set(...VISTE[n][1]); orb.update(); disegna(); }; $("viste").append(b); }
+function misura() { const w = $("scena").clientWidth, h = $("scena").clientHeight; ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix();
+  mostra(); }
+orb.addEventListener("change", disegna); addEventListener("resize", misura); $("dritto").onchange = mostra; $("web").onchange = mostra; matchMedia("(prefers-color-scheme:dark)").addEventListener("change", disegna);
+cam.position.set(...VISTE.Stanza[0]); orb.target.set(...VISTE.Stanza[1]); orb.update(); cambia();
+</script></body></html>

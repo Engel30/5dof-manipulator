@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Braccio camera: posizione e spazzata</title>
+<style>
+:root{--bg:#f4f3f0;--p:#fff;--t:#22242a;--m:#6a6d75;--l:#dcdad4;--a:#1f6f5c;--e:#b3372b}
+@media(prefers-color-scheme:dark){:root{--bg:#17181b;--p:#202226;--t:#e9e8e4;--m:#a0a3aa;--l:#363940;--a:#5fc3a8;--e:#f08a7c}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--t);display:grid;grid-template-columns:330px 1fr;height:100vh}
+#c{overflow:auto;padding:16px;background:var(--p);border-right:1px solid var(--l)}#v{position:relative;min-width:0;min-height:0}
+#v canvas{display:block}h1{font-size:18px;margin:0 0 4px}h2{font-size:14px;margin:18px 0 6px}p{margin:4px 0;color:var(--m)}
+label{display:grid;grid-template-columns:92px 1fr 46px;gap:8px;align-items:center;margin:4px 0}input[type=range]{width:100%;accent-color:var(--a)}output{text-align:right;font-variant-numeric:tabular-nums}
+select,button{font:inherit;padding:5px 9px;border:1px solid var(--l);border-radius:6px;background:var(--bg);color:var(--t)}
+table{width:100%;border-collapse:collapse}td{padding:4px 0;border-bottom:1px solid var(--l)}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.no{color:var(--e);font-weight:600}.si{color:var(--a);font-weight:600}
+@media(max-width:760px){body{grid-template-columns:1fr;grid-template-rows:50vh auto;height:auto}#v{order:-1}#c{border:0}}
+</style></head><body><div id="c">
+<h1>Braccio camera</h1><p>Misure in cm. Parcheggio e videochiamata valgono per la posizione iniziale. In arancio i volumi stimati dalle foto, da misurare.</p>
+<h2>Montaggio</h2><select id="tipo"><option value="parete">Base contro il muro</option><option value="staffa">Base in piano su una staffa</option></select><div id="mont"></div>
+<h2>Giunti</h2><div id="giunti"></div><button data-posa="REST">Riposo</button> <button data-posa="PARCHEGGIO">Parcheggio</button> <button data-posa="VIDEO">Videochiamata</button><p id="stato" aria-live="polite"></p>
+<h2>Cosa può inquadrare</h2><p>Quota di pose libere che puntano il bersaglio (entro 8°, vista sgombra).</p><table id="ris"></table><p id="lib"></p>
+<label style="display:block"><input type="checkbox" id="nube" checked> Mostra i punti raggiungibili</label></div><div id="v"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="braccio-mesh.js"></script><script src="spazio.js"></script><script src="braccio3d.js"></script><script>
+const $=i=>document.getElementById(i),m={...Spazio.MONTAGGIO},q=[...Spazio.REST],ui=[];
+function cursore(box,nome,min,max,get,set){const l=document.createElement("label"),s=document.createElement("span"),i=document.createElement("input"),o=document.createElement("output");
+ s.textContent=nome;i.type="range";i.step=.5;i.min=min;i.max=max;l.append(s,i,o);$(box).append(l);const agg=()=>{i.value=get();o.value=get()};agg();ui.push(agg);
+ i.oninput=()=>{set(+i.value);o.value=i.value;box=="mont"?tutto():posa()}}
+for(const[k,n,a,b]of[["x","Da sinistra",0,151],["y","Altezza",40,130],["z","Dal muro",0,30],["phi","Rotazione",0,350]])cursore("mont",n,a,b,()=>m[k],v=>m[k]=v);
+["Base","Spalla","Gomito","Rotazione polso","Polso"].forEach((n,i)=>cursore("giunti",n,0,180,()=>q[i],v=>q[i]=v));
+$("tipo").onchange=e=>{m.tipo=e.target.value;tutto()};document.querySelectorAll("[data-posa]").forEach(b=>b.onclick=()=>{Spazio[b.dataset.posa].forEach((v,i)=>q[i]=v);ui.forEach(f=>f());posa()});
+let r3,sc,cam,ctl,arm,nube;
+if(typeof THREE!=="undefined"){r3=new THREE.WebGLRenderer({antialias:true});$("v").append(r3.domElement);sc=new THREE.Scene();cam=new THREE.PerspectiveCamera(45,1,1,2000);cam.position.set(150,120,210);
+ ctl=new THREE.OrbitControls(cam,r3.domElement);ctl.target.set(85,45,10);sc.add(new THREE.HemisphereLight(0xffffff,0x888877,.95));const d=new THREE.DirectionalLight(0xffffff,.5);d.position.set(100,200,200);sc.add(d);
+ const muro=new THREE.Mesh(new THREE.PlaneGeometry(200,150),new THREE.MeshStandardMaterial({color:0xdedcd6}));muro.position.set(90,60,-.1);sc.add(muro);
+ for(const o of Spazio.OSTACOLI){const g=k=>o[k][1]-o[k][0],b=new THREE.Mesh(new THREE.BoxGeometry(g("x"),g("y"),g("z")),new THREE.MeshStandardMaterial({color:o.stima?0xd99a4e:o.n=="Piano scrivania"?0xc9ad86:0x34373d}));
+  b.position.set(...["x","y","z"].map(k=>(o[k][0]+o[k][1])/2));sc.add(b)}
+ for(const b of Spazio.BERSAGLI.slice(0,5)){const s=new THREE.Mesh(new THREE.SphereGeometry(1.3),new THREE.MeshStandardMaterial({color:0x3b7dd8}));s.position.set(...b.p);sc.add(s)}
+ arm=new THREE.Group();sc.add(arm);const dim=()=>{const w=$("v").clientWidth,h=$("v").clientHeight;r3.setSize(w,h);r3.setPixelRatio(Math.min(devicePixelRatio,2));cam.aspect=w/h;cam.updateProjectionMatrix();vista()};
+ addEventListener("resize",dim);ctl.addEventListener("change",vista);matchMedia("(prefers-color-scheme:dark)").onchange=vista;setTimeout(dim)}else $("v").textContent="Vista 3D non disponibile: serve la connessione per caricare three.js. I calcoli a lato funzionano.";
+function vista(){if(!r3)return;sc.background=new THREE.Color(getComputedStyle(document.body).getPropertyValue("--bg").trim());r3.render(sc,cam)}
+function tubo(a,b,r,c){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A),l=d.length();if(l<.1)return;const t=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,14),new THREE.MeshStandardMaterial({color:c}));
+ t.position.copy(A.add(B).multiplyScalar(.5));t.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());arm.add(t)}
+function posa(){const f=Spazio.fk(q,m),h=Spazio.urtoVero(f,Spazio.OSTACOLI,.3);const lieve=h&&!Spazio.urtoVero(f,Spazio.OSTACOLI,-.5);$("stato").innerHTML=lieve?`<span class="si">Appoggia: ${h}</span>`:h?`<span class="no">Urta: ${h}</span>`:'<span class="si">Posa libera</span>';
+ if(!r3)return;arm.traverse(o=>{if(o.isMesh){o.geometry.dispose();[].concat(o.material).forEach(x=>x.dispose())}});arm.clear();arm.add(Braccio3D.gruppo(q,m,h&&!lieve));const e=f.P[5];tubo(e,e.map((v,i)=>v+f.dir[i]*14),.4,0x2fae88);vista()}
+let t;function tutto(){posa();clearTimeout(t);t=setTimeout(()=>{const r=Spazio.analizza(m,Spazio.OSTACOLI,5000);
+ $("ris").innerHTML=Spazio.BERSAGLI.map((b,i)=>`<tr><td>${b.n}</td><td class="${r.visti[i]<.001?"no":"si"}">${!r.visti[i]?"mai":r.visti[i]<.001?"al limite":(r.visti[i]*100).toFixed(1)+"%"}</td></tr>`).join("");
+ $("lib").textContent=`Pose senza urti: ${(r.libero*100).toFixed(0)}%. Urti: ${Object.entries(r.urti).sort((a,b)=>b[1]-a[1]).map(x=>x[0].toLowerCase()).join(", ")||"nessuno"}.`;
+ if(r3){if(nube){sc.remove(nube);nube.geometry.dispose()}const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(r.punti.flat(),3));nube=new THREE.Points(g,new THREE.PointsMaterial({color:0x2fae88,size:.8}));nube.visible=$("nube").checked;sc.add(nube);vista()}},120)}
+$("nube").onchange=()=>{if(nube){nube.visible=$("nube").checked;vista()}};tutto();
+</script></body></html>

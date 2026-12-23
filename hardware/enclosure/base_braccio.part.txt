@@ -1,0 +1,11 @@
+partdown 2
+part "Base del braccio" {
+  // Modello di DIY-Robotics (Educative robotic cell), licenza CC BY 4.0, non modificato.
+  material "PLA"
+  color "#dc6a52"
+  // rough: pareti e riempimento della base gia' stampata sono ipotizzati, servono alla prova di carico.
+  made by print(walls: 3, infill: 20)
+  corpo = import("robot_base.step", origin: place(origin: [0, 0, 0], z: [0, -1, 0], x: [-1, 0, 0]))
+  frame print_bed = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

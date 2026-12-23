@@ -1,74 +1,118 @@
-# 5-DOF manipulator (ESP32-S3)
+# Desk companion arm
 
-Firmware for a 3D-printed 5-DOF arm: 4x MG996R and one 9 g servo, driven by a PCA9685. The ESP32-S3 runs kinematics,
-motion and the web interface on its own. The arm is becoming a wall-mounted desk companion that carries a USB camera;
-vision runs on the PC.
+[![CI](https://github.com/Engel30/5dof-manipulator/actions/workflows/ci.yml/badge.svg)](https://github.com/Engel30/5dof-manipulator/actions/workflows/ci.yml)
 
-The servos send no position feedback: every angle reported by the firmware is **commanded**, not measured.
+A 3D-printed 5-DOF arm that will hang from the shelf above a desk and point a USB camera where it is needed: at the person, at
+a sheet of paper, or at both. An ESP32-S3 runs kinematics, motion and the control page on its own; vision will run on a PC.
 
-## Wiring
+![Simulation of the arm hanging above the desk, with the camera frustum and the simulated camera view](docs/images/simulation.jpg)
 
-| ESP32-S3 | PCA9685 | |
-|---|---|---|
-| 3V3 | VCC | logic supply, separate from the servo supply |
-| GND | GND | shared with the 5 V supply |
-| GPIO 8 | SDA | |
-| GPIO 9 | SCL | |
+*Browser simulation used to choose where to mount the arm. The green volume is the camera's field of view; bottom right, what
+the camera would see.*
 
-| Joint | 0 base | 1 shoulder | 2 elbow | 3 forearm roll | 4 wrist |
-|---|---|---|---|---|---|
-| PCA9685 channel | 7 | 0 | 1 | 2 | 3 |
+## Status
 
-Servos use an external 5 V / 10 A supply on V+.
+| Part | State |
+|---|---|
+| Firmware: kinematics, motion, safety states, web page | Works; first moves on the real arm done |
+| Mounting study and simulation | Done; room measurements come from photos (about ±3 cm) |
+| Electronics enclosure | Designed and load-tested in simulation; not printed yet |
+| Camera, tracking, gestures | Planned, see the [roadmap](docs/roadmap.md) |
 
-## Build
+Known problems, also in the roadmap: jerky motion at low speed and unexplained resets of the ESP32.
 
-```bash
-cp include/secrets.example.h include/secrets.h   # then set WiFi name and password
-pio run -t upload                                # use the native "USB" connector of the DevKitC-1
-pio test -e native                               # unit tests on the PC, no hardware needed
+## What is inside
+
+- **Kinematics on the microcontroller.** Forward kinematics, damped least squares IK and a look-at solver that aims the camera
+  at a point with only five joints. [Details](docs/kinematics.md)
+- **Motion that can be interrupted.** A 50 Hz control task with velocity- and acceleration-limited profiles, a state machine
+  that starts with the servos off, and collision checks before a move. [Details](docs/firmware.md)
+- **A control page served by the ESP32**, with a 3D twin built from the CAD. It needs no internet connection.
+- **Tests without hardware.** The kinematics and the firmware logic run on a PC against a simulated PCA9685; the same code
+  drives a fake arm, so the page can be tried with nothing connected.
+- **A mounting study in the browser**: collisions with the real shape of the arm, camera view and legibility of text on the
+  desk. [Details](docs/simulation.md)
+
+![Control page connected to the fake arm](docs/images/control-page.jpg)
+
+*Control page (in Italian) connected to the fake arm.*
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  subgraph PC
+    B["Browser: control page"]
+    C["braccio.py: command line"]
+    V["Vision (planned)"]
+  end
+  subgraph ESP["ESP32-S3"]
+    W["Web server and WebSocket"] --> K["Commander: IK, path and collision checks"]
+    K --> M["Controller: 50 Hz motion"]
+  end
+  B <-->|JSON| W
+  C <-->|"JSON over WiFi or serial"| K
+  V -.->|"JSON (planned)"| W
+  M -->|I2C| P["PCA9685"]
+  P -->|PWM| S["5 servos"]
+  U["USB camera (planned)"] -.-> V
 ```
 
-Open `http://esp32-manipolatore.local`, or use the command line client (standard library only):
+The servos send no position feedback: every angle the firmware reports is **commanded**, not measured.
+
+## Try it without hardware
+
+You need Python 3, a C++17 compiler and [PlatformIO](https://platformio.org/install/cli).
 
 ```bash
+cd firmware
+pio test -e native               # 68 tests on the PC; also downloads ArduinoJson
+python3 tools/braccio_finto.py   # fake arm: http://127.0.0.1:8765
+```
+
+For the mounting simulation:
+
+```bash
+cd simulation
+python3 -m http.server 8000      # then open http://127.0.0.1:8000/simulazione.html
+```
+
+## Run it on the arm
+
+```bash
+cd firmware
+cp include/secrets.example.h include/secrets.h   # set WiFi name and password; not tracked by git
+pio run -t upload                                # native "USB" connector of the ESP32-S3-DevKitC-1
 python3 tools/braccio.py diag
-python3 tools/braccio.py bench 3    # one servo alone, in small pulse steps: use it before the first arm
-python3 tools/braccio.py arm
-python3 tools/braccio.py lookat -300 -500 0
+python3 tools/braccio.py bench 3                 # one servo alone, before the first arm
 ```
 
-The page needs no internet: three.js, fonts and models are served by the ESP32 (about 0.8 MB of flash). To work on it without
-the arm, run `pio test -e native` once (it downloads ArduinoJson), then:
+The control page is at `http://esp32-manipolatore.local`.
 
-```bash
-python3 tools/braccio_finto.py      # http://127.0.0.1:8765, reload to see changes in web/
-```
-
-## Before powering the servos
+**Before powering the servos:**
 
 1. Support the arm and keep the area clear. At power-up the outputs are off (`disarmed`).
-2. Put the arm by hand in the pose shown by `status`, switch on 5 V, then `arm`. Joints switch on one at a time, but each
-   one moves to its commanded angle at full speed.
+2. Put the arm by hand in the pose shown by `status`, switch on the 5 V supply, then `arm`. Joints switch on one at a time, but
+   each one moves to its commanded angle at full speed.
 3. Never switch on 5 V while the arm is already armed: all servos would jump together. `release` first.
 4. `release` cuts the pulses, so **the arm can fall**. `hold` stops it and keeps it powered.
 5. Restarting the ESP32 does not release the servos: the pose is read back from the PCA9685. `release` before flashing.
 
-## Layout
+`firmware/include/Installation.h` describes where the arm is mounted and what it must not hit. It still describes the test bench.
+
+## Repository
 
 | Path | Content |
 |---|---|
-| `lib/arm_core/` | Plain C++: DH parameters, FK, damped least squares IK, look-at, trajectories, collision checks |
-| `src/Controller.cpp` | 50 Hz control task and state machine; the only code that talks to the PCA9685 |
-| `src/Commander.cpp` | Commands, IK and path checks, outside the control task |
-| `include/Installation.h` | Where the arm is mounted and what it must not hit. **Still the old bench setup** |
-| `web/` | Control page: `index.html`, `stile.css`, `comandi.js` (state, commands, safety), `scena.js` (3D twin), `braccio.bin` (real CAD meshes), `vendor/` |
-| `src/WebInterface.cpp` | Serves the page from flash, `/config` and the WebSocket |
-| `tools/genera_web.py` | `web/` → `include/WebAssets.h` (gzip). Runs by itself at every `pio run`; the header is not in git |
-| `tools/esporta_mesh.py` | STEP → `web/braccio.bin`. Only needed if the CAD changes |
-| `tools/braccio_finto.py` | Fake arm on 127.0.0.1: the real firmware logic compiled for the PC, to try the page without hardware |
-| `tools/braccio.py` | PC client |
-| `PROTOCOLLO.md` | JSON protocol, states and safety behaviour (Italian) |
-| `hardware/` | CAD, documents and DH drawings |
+| [`firmware/`](firmware) | ESP32-S3 firmware (PlatformIO), tests, control page, PC tools |
+| [`hardware/`](hardware) | CAD of the arm, DH drawings, parametric sources of the electronics enclosure |
+| [`simulation/`](simulation) | Mounting study in the browser |
+| [`docs/`](docs) | [Firmware](docs/firmware.md) · [Protocol](docs/protocol.md) · [Kinematics](docs/kinematics.md) · [Hardware](docs/hardware.md) · [Simulation](docs/simulation.md) · [Roadmap](docs/roadmap.md) |
 
-Mechanical design: [Educative robotic cell](https://www.thingiverse.com/thing:4365085) by DIY-Robotics, CC BY 4.0.
+Documentation is in English; code comments and user interfaces are in Italian.
+
+## Credits
+
+The arm's mechanical design is the [Educative robotic cell](https://www.thingiverse.com/thing:4365085) by DIY-Robotics,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The meshes in the control page and in the simulation are converted
+from it. Third-party web assets are listed in [`firmware/web/vendor/README.md`](firmware/web/vendor/README.md).

@@ -1,0 +1,70 @@
+{
+ "title": "Piastra, urto",
+ "format": "2.126",
+ "target": 2,
+ "body": "piastra",
+ "dependsOn": [
+  "base_braccio",
+  "rondelle_sopra"
+ ],
+ "partMaterial": "PETG",
+ "partMade": {
+  "formedBy": "",
+  "others": "d1yyxv112139501535:076qt,33ng9,6dpgh c1sjd tntfp 0.318 937000 0 0 0 -63,6y32x,77pge,7xpfm,92jzw,9ysiq,c5led,cpqtu,m9ppq,mqplv,pe37m,rohoi,sq5cd,vp1hj,y5lk5 23f2g w3cmc 0.00249 518 81.3 0 0 13.3",
+  "touchedWhenRun": [0,1,1,1,1],
+  "ranOn": "d1slcy5v2139501535z 1676246866 2205470790 [0,0,1] 1301237383 12"
+ },
+ "partBox": [
+  [-62,-62,0.4],
+  [62,62,59]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,-1],
+ "seconds": 0,
+ "clamps": [
+  {
+   "name": "Mensola al centro",
+   "faces": [
+    "corpo flat [0,0,-1] from [-62,-62,50] to [62,62,50] 0t7z-lpm3-97-@9yo4"
+   ],
+   "between": {
+    "x": [-40,40],
+    "y": [-40,40]
+   }
+  }
+ ],
+ "forces": [
+  {
+   "name": "Asta 1",
+   "faces": [
+    "assi flat [0,0,1] from [-55.2,-55.2,53] to [-44.8,-44.8,53] 0t7z-lbb2-63-n02n-9d05-@15vg"
+   ],
+   "newtons": [0,0,-180],
+   "supports": false
+  },
+  {
+   "name": "Asta 2",
+   "faces": [
+    "assi flat [0,0,1] from [44.8,-55.2,53] to [55.2,-44.8,53] 0t7z-em1k-63-qho6-czg6-@doe5"
+   ],
+   "newtons": [0,0,-60],
+   "supports": false
+  },
+  {
+   "name": "Asta 3",
+   "faces": [
+    "assi flat [0,0,1] from [-55.2,44.8,53] to [-44.8,55.2,53] 0t7z-bkrc-63-qho6-czg6-@exv2"
+   ],
+   "newtons": [0,0,-40],
+   "supports": false
+  },
+  {
+   "name": "Asta 4",
+   "faces": [
+    "assi flat [0,0,1] from [44.8,44.8,53] to [55.2,55.2,53] 0t7z-seke-63-n02n-9d05-@okhj"
+   ],
+   "newtons": [0,0,-30],
+   "supports": false
+  }
+ ]
+}

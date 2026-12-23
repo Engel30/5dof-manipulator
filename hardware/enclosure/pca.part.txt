@@ -1,0 +1,23 @@
+partdown 2
+part "PCA9685" {
+  // Quella di oggi, staccata dalla vecchia millefori. Fori 56 x 19 mm, come le colonnine del vecchio vassoio.
+  material "FR4" (density: 0.00185 g/mm3)
+  color "#3565a8"
+  bought
+  designation ""
+  sketch p on xy(3) { s = rect(25.4, 62, center: [28.8, 10], corner: 2) - repeat(circle(d: 2.5), at: grid(center: [28.8, 10], count: [2, 2], step: [19, 56])) }
+  scheda = extrude(p, 1.6)
+  sketch pett_p on scheda.top { s = rect(8, 20.3, center: [20.8, 24]) + rect(8, 20.3, center: [20.8, -5]) }
+  pettini = extrude(pett_p, 2.5)
+  sketch mors_p on scheda.top { s = rect(8, 8, center: [37, 9.5]) }
+  morsetto = extrude(mors_p, 10)
+  sketch cond_p on scheda.top { c = circle(d: 8, center: [36.5, 28]) }
+  condensatore = extrude(cond_p, 14)
+  sketch pin_p on xy(5.2) { a = repeat(rect(0.64, 8), at: row(from: [22.45, -22.5], to: [35.15, -22.5], count: 6)) }
+  pin = extrude(pin_p, 0.64)
+  color pettini "#d9b24a"
+  color pin "#d9b24a"
+  color morsetto "#4f9f7a"
+  color condensatore "#8f949c"
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

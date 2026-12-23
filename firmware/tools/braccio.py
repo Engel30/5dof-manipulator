@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Client per il braccio 5-DOF (vedi PROTOCOLLO.md). Solo libreria standard; per --serial serve pyserial.
+"""Client per il braccio 5-DOF (vedi docs/protocol.md). Solo libreria standard; per --serial serve pyserial.
 
 Da riga di comando:
     braccio.py status

@@ -1,0 +1,21 @@
+partdown 2
+part "ESP32-S3 DevKit" {
+  // La seconda scheda, uguale a quella di oggi. rough: ingombro e prese dalla foto, da misurare.
+  material "FR4" (density: 0.00185 g/mm3)
+  color "#5b6470"
+  bought
+  designation ""
+  param zoccolo: length = 8.5 in 4..9 "Altezza dei pin femmina"
+  let sopra = 4.6 + zoccolo
+  sketch m_p on xy(sopra) { a = rect(2.5, 55.9, center: [-37.63, -24]) + rect(2.5, 55.9, center: [-14.77, -24]) }
+  pin_maschio = extrude(m_p, 2.5)
+  sketch p on pin_maschio.top { s = rect(28, 63, center: [-26.2, -28.5], corner: 1) }
+  scheda = extrude(p, 1.6)
+  sketch s_p on scheda.top { s = rect(18, 25.5, center: [-26.2, -2.8]) }
+  modulo = extrude(s_p, 3.1)
+  sketch u_p on scheda.top { u = rect(9, 7.5, center: [-31.7, -57]) + rect(9, 7.5, center: [-20.7, -57]) }
+  usb = extrude(u_p, 3.2)
+  color modulo "#c9ccd1"
+  color usb "#c9ccd1"
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

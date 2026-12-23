@@ -1,0 +1,15 @@
+partdown 2
+part "Spinotti dei servo" {
+  // Dritti sui pettini, con lo spazio per piegare i cavi: decidono loro l'altezza del rosone.
+  material "ABS"
+  color "#5a5d63"
+  bought
+  designation ""
+  param quota: length = 7.1 in 5..20 "Base, dal piano del cassetto"
+  sketch p on xy(quota) { s = repeat(rect(8, 2.5), at: row(from: [20.8, 18.9], to: [20.8, 29.1], count: 5)) }
+  spinotti = extrude(p, 14)
+  sketch q on spinotti.top { s = rect(7, 14, center: [20.8, 24], corner: 1) }
+  cavi = extrude(q, 6)
+  color cavi "#e07b28"
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

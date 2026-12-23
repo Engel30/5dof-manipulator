@@ -1,6 +1,6 @@
 "use strict";
 // Connessione, stato e comandi. Sta dentro la pagina e non dipende dalla vista 3D (scena.js): se quella non si carica,
-// Ferma e tutto il resto funzionano lo stesso. Protocollo: PROTOCOLLO.md.
+// Ferma e tutto il resto funzionano lo stesso. Protocollo: docs/protocol.md.
 const $ = id => document.getElementById(id);
 const N = 5, NOMI = ['base', 'spalla', 'gomito', 'avambraccio', 'polso'];
 const num = (v, d = 1) => Number(v).toFixed(d).replace('.', ',').replace('-', '−');

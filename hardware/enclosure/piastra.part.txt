@@ -1,0 +1,20 @@
+partdown 2
+part "Piastra sopra la mensola" {
+  // why: PETG perche' sotto carico continuo cede meno del PLA.
+  material "PETG"
+  color "#3f6fb5"
+  made by print(walls: 5, infill: 40)
+  or made by saw then drill, material "Plywood" (density: 0.0006 g/mm3)
+  param mensola: length = 50 in 18..60 "Spessore della mensola"
+  param spessore: length = 9 in 8..15 "Spessore"
+  sketch pianta on xy(mensola) { contorno = rect(124, 124, corner: 14) }
+  corpo = extrude(pianta, spessore)
+  smusso = chamfer(edges(corpo.top, corpo.sides), 2)
+  // why: la LACK e' cava; i distanziali prendono la stretta dei dadi, cosi' il pannello non si schiaccia.
+  sketch distanziali_pianta on corpo.bottom { tubi = repeat(circle(d: 10), at: grid(center: [0, 0], count: [2, 2], step: [100, 100])) }
+  distanziali = extrude(distanziali_pianta, mensola - 0.4)
+  // Dadi e rondelle affondati, cosi' sopra ci si appoggia qualunque cosa.
+  assi = hole(corpo.top, at: grid(center: [0, 0], count: [2, 2], step: [100, 100]), d: 4.5, counterbore_d: 10.4, counterbore_depth: 6)
+  frame zero = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+  frame print_bed = place(corpo.top, at: [0, 0])
+}

@@ -1,0 +1,120 @@
+{
+ "title": "Base, braccio urtato",
+ "format": "2.126",
+ "target": 2,
+ "body": "base_braccio",
+ "dependsOn": [
+  "guscio",
+  "rondelle_base"
+ ],
+ "partMaterial": "PLA",
+ "partMade": {
+  "formedBy": "",
+  "others": "d1yyxv112139501535:076qt,1qpf2,33ng9,6y32x 9xwpy hyv94 0.00312 576 70.7 0 0 -5.5,77pge,7xpfm,92jzw,9ysiq,c5led,cpqtu,m9ppq vng0h hm2br 0.127 541000 0 0 0 16.5,mqplv,pe37m,rohoi,sq5cd,vp1hj,y5lk5",
+  "touchedWhenRun": [1,1,1,1,1,1,1,1,0],
+  "ranOn": "d1slcy5v2139501535z 3423554339 1322607057 [0,0,1] 3686417640 29"
+ },
+ "partBox": [
+  [-62.48,-62.48,-60],
+  [62.48,62.48,0]
+ ],
+ "partUp": [0,0,1],
+ "down": [0,0,-1],
+ "seconds": 0,
+ "clamps": [
+  {
+   "name": "Dado 1",
+   "faces": [
+    "corpo flat [0,0,-1] from [-57.5,-57.5,-5] to [-42.5,-42.5,-5] 0t7z-7ixv-71-f5uj-x5t0"
+   ],
+   "between": {
+    "x": [-55.3,-44.7],
+    "y": [-55.3,-44.7]
+   }
+  },
+  {
+   "name": "Colonna 1",
+   "faces": [
+    "corpo flat [0,0,1] from [-62.48,-62.48,0] to [62.48,62.48,0] 0t7z-bqqz-32-45ng-8yqp"
+   ],
+   "rests": true,
+   "between": {
+    "x": [-62.4,-40.5],
+    "y": [-62.4,-40.5]
+   }
+  },
+  {
+   "name": "Dado 2",
+   "faces": [
+    "corpo flat [0,0,-1] from [42.5,-57.5,-5] to [57.5,-42.5,-5] 0t7z-2qom-71-wh0k-x5t0"
+   ],
+   "between": {
+    "x": [44.7,55.3],
+    "y": [-55.3,-44.7]
+   }
+  },
+  {
+   "name": "Colonna 2",
+   "faces": [
+    "corpo flat [0,0,1] from [-62.48,-62.48,0] to [62.48,62.48,0] 0t7z-bqqz-32-45ng-8yqp"
+   ],
+   "rests": true,
+   "between": {
+    "x": [40.5,62.4],
+    "y": [-62.4,-40.5]
+   }
+  },
+  {
+   "name": "Dado 3",
+   "faces": [
+    "corpo flat [0,0,-1] from [-57.5,42.5,-5] to [-42.5,57.5,-5] 0t7z-regm-71-ths0-u0oz"
+   ],
+   "between": {
+    "x": [-55.3,-44.7],
+    "y": [44.7,55.3]
+   }
+  },
+  {
+   "name": "Colonna 3",
+   "faces": [
+    "corpo flat [0,0,1] from [-62.48,-62.48,0] to [62.48,62.48,0] 0t7z-bqqz-32-45ng-8yqp"
+   ],
+   "rests": true,
+   "between": {
+    "x": [-62.4,-40.5],
+    "y": [40.5,62.4]
+   }
+  },
+  {
+   "name": "Dado 4",
+   "faces": [
+    "corpo flat [0,0,-1] from [42.5,42.5,-5] to [57.5,57.5,-5] 0t7z-ayx1-71-k1ax-u0oz"
+   ],
+   "between": {
+    "x": [44.7,55.3],
+    "y": [44.7,55.3]
+   }
+  },
+  {
+   "name": "Colonna 4",
+   "faces": [
+    "corpo flat [0,0,1] from [-62.48,-62.48,0] to [62.48,62.48,0] 0t7z-bqqz-32-45ng-8yqp"
+   ],
+   "rests": true,
+   "between": {
+    "x": [40.5,62.4],
+    "y": [40.5,62.4]
+   }
+  }
+ ],
+ "forces": [
+  {
+   "name": "Braccio",
+   "faces": [
+    "corpo flat [0,0,-1] from [-46,-46,-60] to [46,46,-60] 0t7z-jkot-19-1a7t-x5t0"
+   ],
+   "through": [0,-250,-250],
+   "newtons": [50,0,-60]
+  }
+ ]
+}
