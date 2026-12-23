@@ -4,4 +4,6 @@
 .vscode/launch.json
 .vscode/ipch
 include/secrets.h
+# Generato da tools/genera_web.py a ogni compilazione
+include/WebAssets.h
 __pycache__/

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e6e8e5">
+<title>Manipolatore 5-DOF</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 29h14l-3-8H8zM10 20l3-13' stroke='%232a4f9c' stroke-width='5' fill='%232a4f9c' stroke-linejoin='round'/%3E%3Cpath d='M13 7l14 5' stroke='%23c4261b' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preload" href="/b612-700.woff2" as="font" type="font/woff2" crossorigin>
+<style>/*STILE*/</style>
+</head>
+<body data-stato="offline">
+
+<header>
+  <div id="stato" role="status">
+    <h1 id="stato-nome">Mi collego</h1>
+    <p id="stato-fatti"></p>
+  </div>
+  <div id="spiega">
+    <p id="frase">Cerco il braccio.</p>
+    <p id="avviso" role="alert" hidden></p>
+  </div>
+  <!-- I tre gesti nell'ordine giusto: quello di mezzo si fa a mano, sull'alimentatore -->
+  <div id="potenza">
+    <div class="sequenza">
+      <button id="release" class="tasto" disabled>Rilascia</button>
+      <span class="passo">poi i <b>5 V</b><br>a mano</span>
+      <button id="arm" class="tasto pieno" disabled>Arma</button>
+    </div>
+    <p>Mai dare i 5 V a braccio già armato: i servo scattano tutti insieme.</p>
+  </div>
+</header>
+
+<main>
+  <section id="scena" aria-label="Gemello 3D del braccio">
+    <canvas id="tela"></canvas>
+    <div id="sopra"></div>
+    <p id="carico">Carico la vista 3D</p>
+    <div id="viste" hidden>
+      <button data-vista="libera">Libera</button><button data-vista="fronte">Fronte</button><button data-vista="lato">Lato</button><button data-vista="alto">Alto</button>
+      <button id="asse" aria-pressed="true">Asse camera</button>
+    </div>
+    <p id="messaggio" role="status"></p>
+    <p id="nota"><span id="legenda"><i class="solido"></i>angoli comandati, non misurati <i class="disegno"></i>target</span>
+      <span id="credito">Modello: <a href="https://www.thingiverse.com/thing:4365085" target="_blank" rel="noopener">DIY-Robotics</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></span></p>
+
+    <!-- Riquadri non modali: Ferma e la vista 3D restano sempre raggiungibili -->
+    <div id="d-posa" class="riquadro" role="dialog" aria-labelledby="t-posa" hidden>
+      <h2 id="t-posa" tabindex="-1">Metti il braccio così, a mano</h2>
+      <p>I servo non dicono dove sono. Il modello mostra la posa da raggiungere: se il braccio è altrove, ogni giunto ci arriva <b>di scatto</b>.</p>
+      <table id="tabella-posa"></table>
+      <div class="riga"><button class="tasto" data-chiudi>Annulla</button><button id="posa-ok" class="tasto pieno">È in posa: arma</button></div>
+    </div>
+    <div id="d-rilascia" class="riquadro" role="alertdialog" aria-labelledby="t-rilascia" hidden>
+      <h2 id="t-rilascia" tabindex="-1">Il braccio cade</h2>
+      <p>Rilascia toglie gli impulsi ai servo e niente lo tiene più su. Lo stai sostenendo?</p>
+      <div class="riga"><button class="tasto" data-chiudi>Annulla</button><button id="rilascia-ok" class="tasto pericolo">Lo sostengo: rilascia</button></div>
+    </div>
+    <form id="d-token" class="riquadro" role="dialog" aria-labelledby="t-token" hidden>
+      <h2 id="t-token" tabindex="-1">Serve il token</h2>
+      <label for="token">È quello scritto in secrets.h. Resta salvato in questo browser.</label>
+      <input id="token" type="password" autocomplete="off" maxlength="64">
+      <div class="riga"><button type="button" class="tasto" data-chiudi>Annulla</button><button class="tasto pieno">Salva</button></div>
+    </form>
+    <div id="d-diag" class="riquadro" role="dialog" aria-labelledby="t-diag" hidden>
+      <h2 id="t-diag" tabindex="-1">Diagnostica</h2>
+      <p id="diag-esito"></p>
+      <table id="tabella-diag"></table>
+      <div class="riga"><button class="tasto" data-chiudi>Chiudi</button></div>
+    </div>
+  </section>
+
+  <aside>
+    <section id="punto" aria-labelledby="t-punto">
+      <h2 id="t-punto">Punto <small>mm, dalla base</small></h2>
+      <div class="xyz">
+        <label for="x">X<input id="x" type="number" step="1" value="150"></label>
+        <label for="y">Y<input id="y" type="number" step="1" value="0"></label>
+        <label for="z">Z<input id="z" type="number" step="1" value="100"></label>
+      </div>
+      <div class="riga">
+        <button id="ik" class="tasto" data-moto disabled>Vai qui</button>
+        <button id="lookat" class="tasto" data-moto disabled>Guarda qui</button>
+      </div>
+      <p id="portata">Oppure toccalo nella scena: sceglierlo non muove niente.</p>
+    </section>
+    <section id="pose" aria-labelledby="t-pose">
+      <h2 id="t-pose">Pose <button id="salva" class="link" disabled>Salva questa</button></h2>
+      <ul id="lista-pose"></ul>
+    </section>
+    <section id="registro" aria-labelledby="t-registro">
+      <h2 id="t-registro">Registro <span><button id="cambia-token" class="link" hidden>Token</button> <button id="diag" class="link">Diagnostica</button></span></h2>
+      <div id="log" tabindex="0" role="log" aria-live="off" aria-labelledby="t-registro"></div>
+    </section>
+    <p id="piede">Modello: <a href="https://www.thingiverse.com/thing:4365085" target="_blank" rel="noopener">DIY-Robotics</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+  </aside>
+
+  <section id="giunti" aria-label="Giunti">
+    <div id="quadranti"></div>
+    <div id="cella-speed">
+      <label for="speed">Velocità</label>
+      <output id="speed-val" for="speed">50%</output>
+      <input id="speed" type="range" min="5" max="100" step="5" value="50">
+      <p>Vale per ogni comando di moto.</p>
+    </div>
+  </section>
+</main>
+
+<button id="hold" aria-keyshortcuts="Escape"><b>FERMA</b><span>Frena e tiene la posizione <kbd>Esc</kbd></span></button>
+
+<script>/*COMANDI*/</script>
+</body>
+</html>

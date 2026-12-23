@@ -6,7 +6,7 @@
 #include <cstring>
 
 #include "Installation.h"
-#include "WebPage.h"
+#include "WebAssets.h"
 
 namespace {
 
@@ -38,6 +38,17 @@ String buildConfig() {
     return out;
 }
 
+// Gia' compresso e letto dalla flash a pezzi: in RAM passa solo il segmento TCP che si sta inviando.
+void sendAsset(AsyncWebServerRequest* r, const WebAsset& asset) {
+    const bool cached = r->header("If-None-Match") == asset.etag;
+    AsyncWebServerResponse* response =
+        cached ? r->beginResponse(304) : r->beginResponse(200, asset.type, asset.data, asset.size);
+    if (!cached) response->addHeader("Content-Encoding", "gzip");
+    response->addHeader("ETag", asset.etag);
+    response->addHeader("Cache-Control", asset.immutable ? "public, max-age=31536000, immutable" : "no-cache");
+    r->send(response);
+}
+
 }  // namespace
 
 // Si risponde solo a chi ci chiama per nome (IP o mDNS), e un WebSocket aperto da un browser deve venire dalla nostra
@@ -58,10 +69,11 @@ void WebInterface::begin(const char* hostname, Receiver receiver) {
         onEvent(client, type, arg, data, len);
     });
     server_.addHandler(&ws_);
-    server_.on("/", HTTP_GET, [this](AsyncWebServerRequest* r) {
-        if (!allowed(r)) return r->send(403);
-        r->send(200, "text/html; charset=utf-8", reinterpret_cast<const uint8_t*>(WEB_PAGE), sizeof(WEB_PAGE) - 1);
-    });
+    for (const WebAsset& asset : WEB_ASSETS)
+        server_.on(AsyncURIMatcher::exact(asset.path), HTTP_GET, [this, &asset](AsyncWebServerRequest* r) {
+            if (!allowed(r)) return r->send(403);
+            sendAsset(r, asset);
+        });
     server_.on("/config", HTTP_GET, [this](AsyncWebServerRequest* r) {
         if (!allowed(r)) return r->send(403);
         r->send(200, "application/json", config_);

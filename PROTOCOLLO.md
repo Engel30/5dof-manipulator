@@ -114,5 +114,6 @@ Senza PCA9685 `arm` da `disarmed` funziona in simulazione (`sim: true`).
 
 ## HTTP
 
-`/` è la pagina di controllo, `/config` la geometria. HTTP e WebSocket rispondono solo se l'intestazione `Host` è l'IP del
+`/` è la pagina di controllo, `/config` la geometria. I file della pagina (`/three.<hash>.js`, `/braccio.<hash>.bin`...) sono
+compressi in flash e si possono tenere in cache per sempre: il nome cambia col contenuto. HTTP e WebSocket rispondono solo se l'intestazione `Host` è l'IP del
 braccio o `esp32-manipolatore.local`.

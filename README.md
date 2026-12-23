@@ -38,6 +38,13 @@ python3 tools/braccio.py arm
 python3 tools/braccio.py lookat -300 -500 0
 ```
 
+The page needs no internet: three.js, fonts and models are served by the ESP32 (about 0.8 MB of flash). To work on it without
+the arm, run `pio test -e native` once (it downloads ArduinoJson), then:
+
+```bash
+python3 tools/braccio_finto.py      # http://127.0.0.1:8765, reload to see changes in web/
+```
+
 ## Before powering the servos
 
 1. Support the arm and keep the area clear. At power-up the outputs are off (`disarmed`).
@@ -55,7 +62,11 @@ python3 tools/braccio.py lookat -300 -500 0
 | `src/Controller.cpp` | 50 Hz control task and state machine; the only code that talks to the PCA9685 |
 | `src/Commander.cpp` | Commands, IK and path checks, outside the control task |
 | `include/Installation.h` | Where the arm is mounted and what it must not hit. **Still the old bench setup** |
-| `include/WebPage.h`, `src/WebInterface.cpp` | Web page and WebSocket |
+| `web/` | Control page: `index.html`, `stile.css`, `comandi.js` (state, commands, safety), `scena.js` (3D twin), `braccio.bin` (real CAD meshes), `vendor/` |
+| `src/WebInterface.cpp` | Serves the page from flash, `/config` and the WebSocket |
+| `tools/genera_web.py` | `web/` → `include/WebAssets.h` (gzip). Runs by itself at every `pio run`; the header is not in git |
+| `tools/esporta_mesh.py` | STEP → `web/braccio.bin`. Only needed if the CAD changes |
+| `tools/braccio_finto.py` | Fake arm on 127.0.0.1: the real firmware logic compiled for the PC, to try the page without hardware |
 | `tools/braccio.py` | PC client |
 | `PROTOCOLLO.md` | JSON protocol, states and safety behaviour (Italian) |
 | `hardware/` | CAD, documents and DH drawings |
